@@ -1,0 +1,30 @@
+EG-Lipi
+Copyright 2026 EG-Lipi Authors
+
+This product includes software developed for the EG-Lipi project
+(https://eg1.in — cross-platform emoji, math/special character picker,
+offline Hindi typing assistant, and offline neural translator).
+
+Third-party components and datasets bundled or packaged in distributions:
+- Unicode Emoji & CLDR data (Unicode License v3)
+- wxPython & wxWidgets (wxWindows Library License)
+- CTranslate2 (MIT License — OpenNMT, Standard edition)
+- SentencePiece (Apache License 2.0, Standard edition)
+- NumPy & OpenBLAS / LAPACK (BSD-3-Clause, Standard edition)
+- PyYAML (MIT License, Standard edition)
+- Python runtime (PSF-2.0) & PyInstaller bootloader (GPLv2+ with Bootloader Exception)
+
+Optional components downloaded ONLY on explicit user request (not bundled):
+- Argos Translate `.argosmodel` language packs (MIT / CC0)
+- Noto Color Emoji font (SIL Open Font License 1.1)
+
+See THIRD_PARTY_LICENSES.txt for complete upstream copyright and license texts.
+
+Trademark & Non-Endorsement Notice:
+- Unicode® is a registered trademark of Unicode, Inc. in the United States and other countries.
+- Windows®, macOS®, Linux®, GTK, wxPython, wxWidgets, Python, NumPy, OpenBLAS,
+  PyYAML, CTranslate2, SentencePiece, Argos Translate, and Google / Noto are the
+  properties or trademarks of their respective owners.
+- All third-party product names, fonts, and formats are referenced strictly to
+  identify compatibility and attribution; EG-Lipi is an independent open-source
+  project with no official affiliation or endorsement implied.

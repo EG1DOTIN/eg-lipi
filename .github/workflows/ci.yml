@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  test:
+    name: Unit Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ctranslate2 sentencepiece
+
+      - name: Verify single-source version and pyproject alignment
+        run: |
+          python -c "import re, sys, tomllib; from pathlib import Path; sys.path.insert(0, 'src'); import eg_lipi; v = Path('VERSION').read_text(encoding='utf-8').strip(); assert re.match(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$', v), v; assert eg_lipi.__version__ == v, (eg_lipi.__version__, v); meta = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8')); assert meta['project']['dynamic'] == ['version']; print('Verified version:', v)"
+
+      - name: Compile check all Python modules and scripts
+        run: |
+          python -c "import compileall, re; ok = compileall.compile_dir('.', rx=re.compile(r'[\\\\/](?:\.git|\.venv|build|dist|release|__pycache__)'), quiet=1); assert ok, 'Syntax check failed'"
+          python scripts/build_portable.py --help
+          python main.py --version
+
+      - name: Verify no hardcoded user home paths in source and docs
+        run: |
+          python -c "import re, pathlib; bad = []; pat = re.compile(r'(/home/[a-zA-Z0-9_-]+|/Users/[a-zA-Z0-9_-]+|C:\\\\Users\\\\[a-zA-Z0-9_-]+)'); [bad.append(str(p)) for root in ('src', 'scripts', 'tests', 'docs') for p in pathlib.Path(root).rglob('*') if p.is_file() and p.suffix in {'.py', '.md', '.yml', '.yaml', '.toml'} and pat.search(p.read_text(encoding='utf-8', errors='ignore'))]; assert not bad, f'Hardcoded user path(s) found: {bad}'"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v

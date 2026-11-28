@@ -1,0 +1,65 @@
+"""Tests for offline Hindi phonetic typing, suggestions, and Akshar board."""
+
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+SRC_DIR = Path(__file__).resolve().parent.parent / "src"
+sys.path.insert(0, str(SRC_DIR))
+
+from eg_lipi.transliterator import (  # noqa: E402
+    HINDI_AKSHAR_BOARD,
+    extract_last_word,
+    suggest_hindi_words,
+    transliterate_to_hindi,
+)
+
+
+class TestHindiTransliteratorAndSuggestions(unittest.TestCase):
+    def test_pahaad_and_retroflex_words(self) -> None:
+        self.assertEqual(transliterate_to_hindi("pahaad"), "पहाड़")
+        self.assertEqual(transliterate_to_hindi("pahad"), "पहाड़")
+        self.assertEqual(transliterate_to_hindi("ladka"), "लड़का")
+        self.assertEqual(transliterate_to_hindi("bada"), "बड़ा")
+        self.assertEqual(transliterate_to_hindi("sadak"), "सड़क")
+        self.assertEqual(transliterate_to_hindi("ped"), "पेड़")
+        self.assertEqual(transliterate_to_hindi("ghadi"), "घड़ी")
+        self.assertEqual(transliterate_to_hindi("padhai"), "पढ़ाई")
+
+    def test_word_suggestions_and_overrides(self) -> None:
+        sugs = suggest_hindi_words("pahaad", limit=6)
+        self.assertGreaterEqual(len(sugs), 2)
+        self.assertEqual(sugs[0], "पहाड़")
+        self.assertTrue(any(s in sugs for s in ("पहाड", "पहाद")))
+
+        prefix_sugs = suggest_hindi_words("pah", limit=6)
+        self.assertIn("पहाड़", prefix_sugs)
+        self.assertIn("पहला", prefix_sugs)
+        self.assertEqual(suggest_hindi_words(""), [])
+        self.assertEqual(suggest_hindi_words("   "), [])
+
+        overridden = transliterate_to_hindi("main pahaad par gaya", word_overrides={"pahaad": "पहाड"})
+        self.assertIn("पहाड", overridden)
+
+    def test_extract_last_word_and_akshar_board(self) -> None:
+        self.assertEqual(extract_last_word("namaste pahaad"), "pahaad")
+        self.assertEqual(extract_last_word("namaste "), "")
+        self.assertEqual(extract_last_word(""), "")
+
+        self.assertEqual(len(HINDI_AKSHAR_BOARD), 4)
+        for group_name, chars in HINDI_AKSHAR_BOARD:
+            self.assertTrue(group_name)
+            self.assertGreater(len(chars), 5)
+            self.assertEqual(len(chars), len(set(chars)))
+
+    def test_capitalization_digits_and_punctuation(self) -> None:
+        self.assertEqual(
+            transliterate_to_hindi("Namaste Bharat! Mera naam Rahul hai."),
+            "नमस्ते भारत! मेरा नाम राहुल है।",
+        )
+        self.assertEqual(transliterate_to_hindi("kshama gyan"), "क्षमा ज्ञान")
+        self.assertEqual(transliterate_to_hindi("2026", convert_digits=True), "२०२६")
+        self.assertEqual(transliterate_to_hindi("hello.", danda_period=False), "हेल्लो.")
+        self.assertEqual(transliterate_to_hindi(""), "")

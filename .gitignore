@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+release/
+*.spec
+.venv/
+venv/
+env/
+
+# Portable user data (created only when running with --portable)
+data/
+
+# Testing & coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Editors & OS
+.agent/
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db

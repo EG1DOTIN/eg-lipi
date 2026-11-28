@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eg-lipi"
+dynamic = ["version"]
+description = "Portable cross-platform desktop utility for Unicode emojis, math & special characters, offline Hindi typing, and offline neural translation."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+requires-python = ">=3.10"
+dependencies = [
+    "wxPython>=4.2.0; sys_platform == 'win32' or sys_platform == 'darwin'",
+    "ctranslate2>=4.0.0",
+    "sentencepiece>=0.2.0",
+]
+
+[project.gui-scripts]
+eg-lipi = "eg_lipi.ui_wx.main_window:main"
+
+[tool.setuptools.dynamic]
+version = {file = "VERSION"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

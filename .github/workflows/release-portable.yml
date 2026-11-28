@@ -1,0 +1,152 @@
+name: Release Portable Executables
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-version:
+    name: Verify VERSION Single Source of Truth
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check VERSION and tag alignment
+        id: ver
+        shell: bash
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          echo "Read VERSION=${VERSION}"
+          if ! [[ "${VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::VERSION '${VERSION}' is not valid SemVer."
+            exit 1
+          fi
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+            if [[ "${TAG_NAME}" != "v${VERSION}" ]]; then
+              echo "::error::Git tag '${TAG_NAME}' does not match VERSION ('v${VERSION}')."
+              exit 1
+            fi
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+
+  build-portable:
+    name: Build Portable (${{ matrix.label }})
+    needs: verify-version
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - label: Windows x64
+            os: windows-latest
+            artifact: eg-lipi-windows-x64-portable
+          - label: Linux x64
+            os: ubuntu-24.04
+            artifact: eg-lipi-linux-x64-portable
+          - label: macOS arm64
+            os: macos-latest
+            artifact: eg-lipi-macos-arm64-portable
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install Linux GTK/SDL runtime libraries for wxPython
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libgtk-3-0 \
+            libnotify4 \
+            libsdl2-2.0-0 \
+            libxtst6 \
+            libjpeg-turbo8 \
+            libpng16-16 \
+            libtiff6 \
+            libgl1 \
+            libsm6 \
+            libxxf86vm1 \
+            libwebkit2gtk-4.1-0 \
+            xvfb
+
+      - name: Install wxPython on Linux (prebuilt Ubuntu 24.04 wheel)
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --only-binary wxPython -f https://extras.wxpython.org/wxPython4/extras/linux/gtk3/ubuntu-24.04/ wxPython
+
+      - name: Install Windows/macOS GUI & core dependencies
+        if: runner.os != 'Linux'
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Install offline translator engine and PyInstaller
+        run: |
+          python -m pip install ctranslate2 sentencepiece pyinstaller
+
+      - name: Run unit tests before packaging (with virtual display on Linux)
+        run: |
+          if [ "${{ runner.os }}" = "Linux" ] && command -v xvfb-run >/dev/null 2>&1; then
+            xvfb-run -a python -m unittest discover -s tests -v
+          else
+            python -m unittest discover -s tests -v
+          fi
+        shell: bash
+
+      - name: Build & smoke-test portable executable archive (Standard & Lite)
+        run: |
+          python scripts/build_portable.py --lite --smoke-test
+          python scripts/build_portable.py --smoke-test
+
+      - name: Upload portable archive artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: release/*
+          if-no-files-found: error
+
+  publish-release:
+    name: Publish GitHub Release
+    needs: [verify-version, build-portable]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all portable artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-bundle
+          merge-multiple: true
+
+      - name: Generate SHA-256 checksums
+        shell: bash
+        run: |
+          cd release-bundle
+          sha256sum EG-Lipi-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: EG-Lipi v${{ needs.verify-version.outputs.version }}
+          generate_release_notes: true
+          files: |
+            release-bundle/EG-Lipi-*
+            release-bundle/SHA256SUMS.txt

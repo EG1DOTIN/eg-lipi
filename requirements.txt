@@ -1,0 +1,12 @@
+# Unified cross-platform GUI toolkit (wxPython):
+# - Windows & macOS: `pip install -r requirements.txt` installs wxPython + offline translator engine.
+# - Linux: install wxPython via your distro package manager (uses GTK 3 underneath) or Ubuntu wheelhouse:
+#     Debian/Ubuntu: sudo apt install python3-wxgtk4.0 fontconfig
+#     Fedora:        sudo dnf install python3-wxpython4 fontconfig
+#     Arch:          sudo pacman -S python-wxpython fontconfig
+
+wxPython>=4.2.0; sys_platform == "win32" or sys_platform == "darwin"
+
+# Lightweight CPU-only offline neural translation engine:
+ctranslate2>=4.0.0
+sentencepiece>=0.2.0
