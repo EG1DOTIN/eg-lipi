@@ -1,25 +1,38 @@
-name: Release Portable Executables
+name: Build & Release Setups
 
 on:
   push:
+    branches:
+      - main
+      - master
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish a GitHub Release when manually triggered"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   verify-version:
-    name: Verify VERSION Single Source of Truth
+    name: Verify VERSION & Release Trigger
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
+      should_build: ${{ steps.ver.outputs.should_build }}
+      should_release: ${{ steps.ver.outputs.should_release }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Check VERSION and tag alignment
+      - name: Check VERSION and whether release tag exists
         id: ver
         shell: bash
         run: |
@@ -29,18 +42,43 @@ jobs:
             echo "::error::VERSION '${VERSION}' is not valid SemVer."
             exit 1
           fi
+
+          TAG_EXISTS=false
+          if git ls-remote --tags origin "refs/tags/v${VERSION}" | grep -q "refs/tags/v${VERSION}"; then
+            TAG_EXISTS=true
+          fi
+
+          SHOULD_BUILD=false
+          SHOULD_RELEASE=false
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
             if [[ "${TAG_NAME}" != "v${VERSION}" ]]; then
               echo "::error::Git tag '${TAG_NAME}' does not match VERSION ('v${VERSION}')."
               exit 1
             fi
+            SHOULD_BUILD=true
+            SHOULD_RELEASE=true
+          elif [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            SHOULD_BUILD=true
+            if [[ "${{ inputs.publish_release }}" == "true" ]]; then
+              SHOULD_RELEASE=true
+            fi
+          elif [[ "${TAG_EXISTS}" == "false" ]]; then
+            echo "Tag v${VERSION} does not exist yet — building setups & publishing v${VERSION}."
+            SHOULD_BUILD=true
+            SHOULD_RELEASE=true
+          else
+            echo "Tag v${VERSION} is already released; skipping setup build on branch push."
           fi
+
           echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "should_build=${SHOULD_BUILD}" >> "${GITHUB_OUTPUT}"
+          echo "should_release=${SHOULD_RELEASE}" >> "${GITHUB_OUTPUT}"
 
   build-portable:
-    name: Build Portable (${{ matrix.label }})
+    name: Build Setup & Portable (${{ matrix.label }})
     needs: verify-version
+    if: needs.verify-version.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -109,12 +147,22 @@ jobs:
           fi
         shell: bash
 
-      - name: Build & smoke-test portable executable archive (Standard & Lite)
+      - name: Ensure Inno Setup is installed on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
         run: |
-          python scripts/build_portable.py --lite --smoke-test
-          python scripts/build_portable.py --smoke-test
+          if (-not (Get-Command iscc -ErrorAction SilentlyContinue) -and -not (Test-Path "C:\Program Files (x86)\Inno Setup 6\ISCC.exe")) {
+            choco install -y innosetup --no-progress
+          }
 
-      - name: Upload portable archive artifact
+      - name: Build & smoke-test portable + native OS setups (Standard & Lite)
+        run: |
+          python scripts/build_portable.py --lite --keep-dist --smoke-test
+          python scripts/build_setup.py --lite --from-dist --smoke-test
+          python scripts/build_portable.py --keep-dist --smoke-test
+          python scripts/build_setup.py --from-dist --smoke-test
+
+      - name: Upload setup & portable artifacts
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact }}
@@ -124,12 +172,12 @@ jobs:
   publish-release:
     name: Publish GitHub Release
     needs: [verify-version, build-portable]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: needs.verify-version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Download all portable artifacts
+      - name: Download all setup and portable artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-bundle
@@ -145,6 +193,7 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ needs.verify-version.outputs.version }}
           name: EG-Lipi v${{ needs.verify-version.outputs.version }}
           generate_release_notes: true
           files: |

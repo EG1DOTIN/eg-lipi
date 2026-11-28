@@ -331,12 +331,19 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Omit offline neural translator engine (ctranslate2/sentencepiece/numpy) for a much smaller bundle.",
     )
+    parser.add_argument(
+        "--keep-dist",
+        action="store_true",
+        help="Keep intermediate PyInstaller dist folder (used to chain build_setup.py --from-dist).",
+    )
     args = parser.parse_args(argv)
 
     version = read_version()
     print(f"Building EG-Lipi v{version} portable bundle for {os_slug()}-{normalized_arch()}...")
     built_target = run_pyinstaller(lite=args.lite)
-    portable_dir, exe_path = assemble_portable_folder(built_target, version, clean_work=True)
+    portable_dir, exe_path = assemble_portable_folder(
+        built_target, version, clean_work=not args.keep_dist
+    )
     if args.smoke_test:
         smoke_test_binary(exe_path, portable_dir, version)
     archive = create_archive(portable_dir, version, lite=args.lite)

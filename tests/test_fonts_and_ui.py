@@ -45,11 +45,11 @@ class TestBackendSelectionAndFonts(unittest.TestCase):
             self.assertEqual(mock_execv.call_args.args[0], "/usr/bin/python3")
 
     def test_user_fonts_dir_per_platform(self) -> None:
-        self.assertTrue(str(get_user_fonts_dir("darwin")).endswith("Library/Fonts"))
+        self.assertTrue(get_user_fonts_dir("darwin").as_posix().endswith("Library/Fonts"))
         self.assertTrue(
-            str(get_user_fonts_dir("win32")).replace("\\", "/").endswith("Microsoft/Windows/Fonts")
+            get_user_fonts_dir("win32").as_posix().endswith("Microsoft/Windows/Fonts")
         )
-        self.assertTrue(str(get_user_fonts_dir("linux")).endswith("fonts"))
+        self.assertTrue(get_user_fonts_dir("linux").as_posix().endswith("fonts"))
 
     def test_parse_fc_list_output_and_invalid_font_files(self) -> None:
         sample = (

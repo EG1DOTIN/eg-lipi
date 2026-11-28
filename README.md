@@ -36,11 +36,12 @@
 
 ## 🚀 Quick Start
 
-### Option 1: Portable Release (Windows, macOS, Linux — Zero Install)
+### Option 1: Prebuilt Setups & Portable Releases (Windows, macOS, Linux)
 
-1. Download the portable archive for your OS from **GitHub Releases** (`Windows .zip`, `macOS .zip`, or `Linux .tar.gz`).
-2. Extract anywhere (including a USB drive) and launch `EG-Lipi` (`EG-Lipi.exe` on Windows, `EG-Lipi.app` on macOS, `./EG-Lipi` on Linux).
-3. Portable archives ship with a `.portable` marker file, so recent items and downloaded language packs stay inside `./data/` beside the app.
+Download either the **Native Setup** or **Zero-Install Portable** bundle from [GitHub Releases](https://github.com/EG1DOTIN/EG-Lipi/releases) (**Standard** with offline translation runtime, or smaller **Lite** without it):
+
+- **Native Setups:** Windows Inno Setup (`-setup.exe`), Linux Debian/Ubuntu (`-setup.deb` → `sudo apt install ./EG-Lipi-*.deb`), macOS (`-setup.dmg`).
+- **Portable Archives:** Extract anywhere (including a USB drive) and launch `EG-Lipi.exe` / `EG-Lipi.app` / `./EG-Lipi`. Portable archives ship with `.portable`, keeping recent history and downloaded packs inside `./data/`.
 
 ### Option 2: Run from Source
 

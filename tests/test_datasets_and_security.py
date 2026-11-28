@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import shutil
 import stat
 import sys
 import tempfile
@@ -120,8 +121,7 @@ class TestPortabilityAndSecurity(unittest.TestCase):
             (fake_built / "_internal" / "assets" / "emoji_data.json").write_text("{}", encoding="utf-8")
             (fake_built / "_internal" / "assets" / "eg-lipi.png").write_bytes(b"PNG")
             (fake_built / "_internal" / "VERSION").write_text(version_text, encoding="utf-8")
-            exe_name = "EG-Lipi.exe" if sys.platform == "win32" else "EG-Lipi"
-            exe_file = fake_built / exe_name
+            exe_file = fake_built / "EG-Lipi"
             exe_file.write_text("#!/bin/sh\necho EG-Lipi " + version_text + "\n", encoding="utf-8")
 
             with (
@@ -144,6 +144,39 @@ class TestPortabilityAndSecurity(unittest.TestCase):
                 archive = build_portable.create_archive(portable_dir, version_text)
                 self.assertTrue(archive.is_file())
                 self.assertIn(version_text, archive.name)
+
+    def test_native_setup_script_generation_and_deb_layout(self) -> None:
+        scripts_dir = str(PROJECT_DIR / "scripts")
+        if scripts_dir not in sys.path:
+            sys.path.insert(0, scripts_dir)
+        import build_portable
+        import build_setup
+
+        version_text = build_portable.read_version()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            built = tmp_path / "built"
+            built.mkdir()
+            (built / "EG-Lipi.exe").write_bytes(b"MZ")
+            iss = build_setup.render_inno_script(
+                built, tmp_path / "legal", tmp_path / "out", "EG-Lipi-test-setup", version_text
+            )
+            self.assertIn(f"AppVersion={version_text}", iss)
+            self.assertIn("https://eg1.in", iss)
+            self.assertIn("EG-Lipi.exe", iss)
+
+            if sys.platform.startswith("linux") and shutil.which("dpkg-deb"):
+                linux_built = tmp_path / "linux_built"
+                linux_built.mkdir()
+                (linux_built / "EG-Lipi").write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+                with (
+                    mock.patch.object(build_setup, "BUILD_DIR", tmp_path / "build"),
+                    mock.patch.object(build_setup, "RELEASE_DIR", tmp_path / "release"),
+                ):
+                    deb = build_setup.build_linux_deb(linux_built, version_text, lite=True)
+                    self.assertTrue(deb.is_file())
+                    self.assertTrue(deb.name.endswith("-lite-setup.deb"))
+                    build_setup.smoke_test_setup(deb)
 
     def test_https_only_validation_and_size_caps(self) -> None:
         self.assertEqual(
