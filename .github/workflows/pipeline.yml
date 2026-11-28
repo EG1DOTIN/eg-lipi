@@ -1,4 +1,4 @@
-name: Build & Release Setups
+name: Tests, Setups & Release
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
       - master
     tags:
       - "v*"
+  pull_request:
   workflow_dispatch:
     inputs:
       publish_release:
@@ -19,8 +20,50 @@ permissions:
   contents: read
 
 jobs:
+  test:
+    name: Tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Install runtime dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ctranslate2 sentencepiece
+
+      - name: Verify single-source version and pyproject alignment
+        run: |
+          python -c "import re, sys, tomllib; from pathlib import Path; sys.path.insert(0, 'src'); import eg_lipi; v = Path('VERSION').read_text(encoding='utf-8').strip(); assert re.match(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$', v), v; assert eg_lipi.__version__ == v, (eg_lipi.__version__, v); meta = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8')); assert meta['project']['dynamic'] == ['version']; print('Verified version:', v)"
+
+      - name: Compile check all Python modules and scripts
+        run: |
+          python -c "import compileall, re; ok = compileall.compile_dir('.', rx=re.compile(r'[\\\\/](?:\.git|\.venv|build|dist|release|__pycache__)'), quiet=1); assert ok, 'Syntax check failed'"
+          python scripts/build_portable.py --help
+          python scripts/build_setup.py --help
+          python main.py --version
+
+      - name: Verify no hardcoded user home paths in source and docs
+        run: |
+          python -c "import re, pathlib; bad = []; pat = re.compile(r'(/home/[a-zA-Z0-9_-]+|/Users/[a-zA-Z0-9_-]+|C:\\\\Users\\\\[a-zA-Z0-9_-]+)'); [bad.append(str(p)) for root in ('src', 'scripts', 'tests', 'docs') for p in pathlib.Path(root).rglob('*') if p.is_file() and p.suffix in {'.py', '.md', '.yml', '.yaml', '.toml'} and pat.search(p.read_text(encoding='utf-8', errors='ignore'))]; assert not bad, f'Hardcoded user path(s) found: {bad}'"
+
+      - name: Run unit tests
+        run: python -m unittest discover -s tests -v
+
   verify-version:
-    name: Verify VERSION & Release Trigger
+    name: Check Release Trigger
+    needs: test
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.ver.outputs.version }}
@@ -43,14 +86,11 @@ jobs:
             exit 1
           fi
 
-          TAG_EXISTS=false
-          if git ls-remote --tags origin "refs/tags/v${VERSION}" | grep -q "refs/tags/v${VERSION}"; then
-            TAG_EXISTS=true
-          fi
-
           SHOULD_BUILD=false
           SHOULD_RELEASE=false
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" ]]; then
+            echo "Pull request run — skipping setup build and release."
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG_NAME="${GITHUB_REF_NAME}"
             if [[ "${TAG_NAME}" != "v${VERSION}" ]]; then
               echo "::error::Git tag '${TAG_NAME}' does not match VERSION ('v${VERSION}')."
@@ -63,7 +103,7 @@ jobs:
             if [[ "${{ inputs.publish_release }}" == "true" ]]; then
               SHOULD_RELEASE=true
             fi
-          elif [[ "${TAG_EXISTS}" == "false" ]]; then
+          elif ! git ls-remote --tags origin "refs/tags/v${VERSION}" | grep -q "refs/tags/v${VERSION}"; then
             echo "Tag v${VERSION} does not exist yet — building setups & publishing v${VERSION}."
             SHOULD_BUILD=true
             SHOULD_RELEASE=true
@@ -75,9 +115,9 @@ jobs:
           echo "should_build=${SHOULD_BUILD}" >> "${GITHUB_OUTPUT}"
           echo "should_release=${SHOULD_RELEASE}" >> "${GITHUB_OUTPUT}"
 
-  build-portable:
-    name: Build Setup & Portable (${{ matrix.label }})
-    needs: verify-version
+  build-setups:
+    name: Build Setups & Portable (${{ matrix.label }})
+    needs: [test, verify-version]
     if: needs.verify-version.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
@@ -86,13 +126,13 @@ jobs:
         include:
           - label: Windows x64
             os: windows-latest
-            artifact: eg-lipi-windows-x64-portable
+            artifact: eg-lipi-windows-x64-setups
           - label: Linux x64
             os: ubuntu-24.04
-            artifact: eg-lipi-linux-x64-portable
+            artifact: eg-lipi-linux-x64-setups
           - label: macOS arm64
             os: macos-latest
-            artifact: eg-lipi-macos-arm64-portable
+            artifact: eg-lipi-macos-arm64-setups
 
     steps:
       - name: Checkout repository
@@ -138,14 +178,14 @@ jobs:
         run: |
           python -m pip install ctranslate2 sentencepiece pyinstaller
 
-      - name: Run unit tests before packaging (with virtual display on Linux)
+      - name: Run full GUI + unit tests (with virtual display on Linux)
+        shell: bash
         run: |
           if [ "${{ runner.os }}" = "Linux" ] && command -v xvfb-run >/dev/null 2>&1; then
             xvfb-run -a python -m unittest discover -s tests -v
           else
             python -m unittest discover -s tests -v
           fi
-        shell: bash
 
       - name: Ensure Inno Setup is installed on Windows
         if: runner.os == 'Windows'
@@ -171,7 +211,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    needs: [verify-version, build-portable]
+    needs: [verify-version, build-setups]
     if: needs.verify-version.outputs.should_release == 'true'
     runs-on: ubuntu-latest
     permissions:
