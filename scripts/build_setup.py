@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build native OS setup installers (.exe Setup, .deb, .dmg) for EG-Lipi."""
+"""Build native OS setup installers (.exe Setup, .deb, .dmg) for eg-lipi."""
 
 from __future__ import annotations
 
@@ -72,19 +72,19 @@ def render_inno_script(
     return (
         "[Setup]\n"
         f"AppId={INNO_APP_ID}\n"
-        "AppName=EG-Lipi\n"
+        "AppName=eg-lipi\n"
         f"AppVersion={version}\n"
-        "AppPublisher=EG-Lipi Authors\n"
+        "AppPublisher=eg-lipi Authors\n"
         "AppPublisherURL=https://eg1.in\n"
-        "AppSupportURL=https://github.com/EG1DOTIN/EG-Lipi\n"
-        "DefaultDirName={autopf}\\EG-Lipi\n"
-        "DefaultGroupName=EG-Lipi\n"
+        "AppSupportURL=https://github.com/EG1DOTIN/eg-lipi\n"
+        "DefaultDirName={autopf}\\eg-lipi\n"
+        "DefaultGroupName=eg-lipi\n"
         "PrivilegesRequired=lowest\n"
         "PrivilegesRequiredOverridesAllowed=dialog\n"
         f"OutputDir={output_dir}\n"
         f"OutputBaseFilename={base_filename}\n"
         f"{setup_icon_line}"
-        "UninstallDisplayIcon={app}\\EG-Lipi.exe\n"
+        "UninstallDisplayIcon={app}\\eg-lipi.exe\n"
         "Compression=lzma2/normal\n"
         "SolidCompression=yes\n"
         "WizardStyle=modern\n"
@@ -96,18 +96,18 @@ def render_inno_script(
         f'Source: "{built_dir}\\*"; DestDir: "{{app}}"; Flags: ignoreversion recursesubdirs createallsubdirs\n'
         f'Source: "{stage_dir}\\*"; DestDir: "{{app}}"; Flags: ignoreversion\n\n'
         "[Icons]\n"
-        'Name: "{group}\\EG-Lipi"; Filename: "{app}\\EG-Lipi.exe"\n'
-        'Name: "{group}\\{cm:UninstallProgram,EG-Lipi}"; Filename: "{uninstallexe}"\n'
-        'Name: "{autodesktop}\\EG-Lipi"; Filename: "{app}\\EG-Lipi.exe"; Tasks: desktopicon\n\n'
+        'Name: "{group}\\eg-lipi"; Filename: "{app}\\eg-lipi.exe"\n'
+        'Name: "{group}\\{cm:UninstallProgram,eg-lipi}"; Filename: "{uninstallexe}"\n'
+        'Name: "{autodesktop}\\eg-lipi"; Filename: "{app}\\eg-lipi.exe"; Tasks: desktopicon\n\n'
         "[Run]\n"
-        'Filename: "{app}\\EG-Lipi.exe"; Description: "{cm:LaunchProgram,EG-Lipi}"; Flags: nowait postinstall skipifsilent\n'
+        'Filename: "{app}\\eg-lipi.exe"; Description: "{cm:LaunchProgram,eg-lipi}"; Flags: nowait postinstall skipifsilent\n'
     )
 
 
 def build_windows_setup(built_dir: Path, version: str, *, lite: bool = False) -> Path:
     """Build a Windows Inno Setup installer (.exe) without `.portable` marker."""
     suffix = "-lite-setup" if lite else "-setup"
-    base_filename = f"EG-Lipi-v{version}-windows-{normalized_arch()}{suffix}"
+    base_filename = f"eg-lipi-v{version}-windows-{normalized_arch()}{suffix}"
     work = BUILD_DIR / "win_setup"
     stage_dir = work / "legal"
     if work.exists():
@@ -131,7 +131,7 @@ def build_windows_setup(built_dir: Path, version: str, *, lite: bool = False) ->
 def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Path:
     """Build a Debian/Ubuntu `.deb` setup package installing into `/opt/eg-lipi`."""
     suffix = "-lite-setup" if lite else "-setup"
-    deb_name = f"EG-Lipi-v{version}-linux-{_deb_arch()}{suffix}.deb"
+    deb_name = f"eg-lipi-v{version}-linux-{_deb_arch()}{suffix}.deb"
     pkg_root = BUILD_DIR / "deb_pkg"
     if pkg_root.exists():
         shutil.rmtree(pkg_root)
@@ -139,13 +139,13 @@ def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Pat
     opt_dir = pkg_root / "opt" / "eg-lipi"
     shutil.copytree(built_dir, opt_dir, symlinks=True)
     _copy_legal_files(opt_dir)
-    exe = opt_dir / "EG-Lipi"
+    exe = opt_dir / "eg-lipi"
     if exe.exists():
         os.chmod(exe, 0o755)
 
     usr_bin = pkg_root / "usr" / "bin"
     usr_bin.mkdir(parents=True, exist_ok=True)
-    (usr_bin / "eg-lipi").symlink_to("/opt/eg-lipi/EG-Lipi")
+    (usr_bin / "eg-lipi").symlink_to("/opt/eg-lipi/eg-lipi")
 
     icon_src = ASSETS_DIR / "icons" / "eg-lipi.png"
     icon_dst = pkg_root / "usr" / "share" / "icons" / "hicolor" / "256x256" / "apps" / "eg-lipi.png"
@@ -158,9 +158,9 @@ def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Pat
     (apps_dir / "eg-lipi.desktop").write_text(
         "[Desktop Entry]\n"
         "Type=Application\n"
-        "Name=EG-Lipi\n"
+        "Name=eg-lipi\n"
         "Comment=Offline Emoji, Math & Special Characters, Hindi Typing, and Translator\n"
-        "Exec=/opt/eg-lipi/EG-Lipi\n"
+        "Exec=/opt/eg-lipi/eg-lipi\n"
         "Icon=eg-lipi\n"
         "Terminal=false\n"
         "Categories=Utility;Office;\n"
@@ -180,7 +180,7 @@ def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Pat
         "Section: utils\n"
         "Priority: optional\n"
         f"Architecture: {_deb_arch()}\n"
-        "Maintainer: EG-Lipi Authors <eg-lipi@users.noreply.github.com>\n"
+        "Maintainer: eg-lipi Authors <eg-lipi@users.noreply.github.com>\n"
         "Homepage: https://eg1.in\n"
         f"Description: Portable Emoji, Math, Offline Hindi Typing & Translator{edition_note}\n"
         " Cross-platform desktop utility for Unicode 16.0 emojis, math & special\n"
@@ -201,13 +201,13 @@ def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Pat
 def build_macos_dmg(built_app: Path, version: str, *, lite: bool = False) -> Path:
     """Build a macOS `.dmg` drag-and-drop installer image."""
     suffix = "-lite-setup" if lite else "-setup"
-    dmg_name = f"EG-Lipi-v{version}-macos-{normalized_arch()}{suffix}.dmg"
+    dmg_name = f"eg-lipi-v{version}-macos-{normalized_arch()}{suffix}.dmg"
     stage_dir = BUILD_DIR / "dmg_stage"
     if stage_dir.exists():
         shutil.rmtree(stage_dir)
     stage_dir.mkdir(parents=True, exist_ok=True)
 
-    shutil.copytree(built_app, stage_dir / "EG-Lipi.app", symlinks=True)
+    shutil.copytree(built_app, stage_dir / "eg-lipi.app", symlinks=True)
     (stage_dir / "Applications").symlink_to("/Applications")
     _copy_legal_files(stage_dir)
 
@@ -218,7 +218,7 @@ def build_macos_dmg(built_app: Path, version: str, *, lite: bool = False) -> Pat
             "hdiutil",
             "create",
             "-volname",
-            f"EG-Lipi v{version}",
+            f"eg-lipi v{version}",
             "-srcfolder",
             str(stage_dir),
             "-ov",
@@ -243,7 +243,7 @@ def smoke_test_setup(setup_path: Path) -> None:
             text=True,
             check=True,
         ).stdout
-        for required in ("/opt/eg-lipi/EG-Lipi", "/usr/share/applications/eg-lipi.desktop"):
+        for required in ("/opt/eg-lipi/eg-lipi", "/usr/share/applications/eg-lipi.desktop"):
             if required not in listing:
                 raise RuntimeError(f"Missing expected entry in .deb: {required}")
     print(f"Setup smoke test passed: {setup_path.name}")
@@ -251,7 +251,7 @@ def smoke_test_setup(setup_path: Path) -> None:
 
 def _resolve_built_target(from_dist: bool, *, lite: bool) -> Path:
     if from_dist:
-        candidate = DIST_DIR / ("EG-Lipi.app" if sys.platform == "darwin" else "EG-Lipi")
+        candidate = DIST_DIR / ("eg-lipi.app" if sys.platform == "darwin" else "eg-lipi")
         if candidate.is_dir():
             return candidate
         raise FileNotFoundError(f"--from-dist requested but built output not found at {candidate}")
@@ -259,7 +259,7 @@ def _resolve_built_target(from_dist: bool, *, lite: bool) -> Path:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build native OS setup installer for EG-Lipi.")
+    parser = argparse.ArgumentParser(description="Build native OS setup installer for eg-lipi.")
     parser.add_argument(
         "--lite",
         action="store_true",
@@ -268,7 +268,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--from-dist",
         action="store_true",
-        help="Package existing `build/dist/EG-Lipi(.app)` without re-running PyInstaller.",
+        help="Package existing `build/dist/eg-lipi(.app)` without re-running PyInstaller.",
     )
     parser.add_argument(
         "--smoke-test",
@@ -279,7 +279,7 @@ def main(argv: list[str] | None = None) -> int:
 
     version = read_version()
     built = _resolve_built_target(args.from_dist, lite=args.lite)
-    print(f"Building EG-Lipi v{version} setup installer for {os_slug()}-{normalized_arch()}...")
+    print(f"Building eg-lipi v{version} setup installer for {os_slug()}-{normalized_arch()}...")
     if sys.platform == "win32":
         out = build_windows_setup(built, version, lite=args.lite)
     elif sys.platform == "darwin":

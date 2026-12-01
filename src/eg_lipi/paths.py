@@ -34,7 +34,7 @@ def get_portable_root() -> Path:
     if not is_frozen():
         return PROJECT_ROOT
     exe = Path(sys.executable).resolve()
-    # On macOS .app bundles (EG-Lipi.app/Contents/MacOS/EG-Lipi), store data beside the .app.
+    # On macOS .app bundles (eg-lipi.app/Contents/MacOS/eg-lipi), store data beside the .app.
     if (
         exe.parent.name == "MacOS"
         and exe.parent.parent.name == "Contents"

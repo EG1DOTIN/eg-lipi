@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build and package portable EG-Lipi executables for Windows, Linux, and macOS."""
+"""Build and package portable eg-lipi executables for Windows, Linux, and macOS."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ ASSETS_DIR = PROJECT_ROOT / "assets"
 BUILD_DIR = PROJECT_ROOT / "build"
 WORK_DIR = BUILD_DIR / "pyinstaller"
 DIST_DIR = BUILD_DIR / "dist"
-PORTABLE_OUTPUT_DIR = BUILD_DIR / "EG-Lipi"
+PORTABLE_OUTPUT_DIR = BUILD_DIR / "eg-lipi"
 RELEASE_DIR = PROJECT_ROOT / "release"
 SYSTEM_DIST_PACKAGES = Path("/usr/lib/python3/dist-packages")
 
@@ -106,7 +106,7 @@ def run_pyinstaller(*, lite: bool = False) -> Path:
         "--onedir",
         "--windowed",
         "--name",
-        "EG-Lipi",
+        "eg-lipi",
         "--workpath",
         str(WORK_DIR),
         "--distpath",
@@ -166,7 +166,7 @@ def run_pyinstaller(*, lite: bool = False) -> Path:
     subprocess.run(cmd, cwd=PROJECT_ROOT, check=True)
 
     if sys.platform == "darwin":
-        app_bundle = DIST_DIR / "EG-Lipi.app"
+        app_bundle = DIST_DIR / "eg-lipi.app"
         if not app_bundle.is_dir():
             raise FileNotFoundError(f"Expected macOS .app bundle at {app_bundle}")
         subprocess.run(
@@ -175,7 +175,7 @@ def run_pyinstaller(*, lite: bool = False) -> Path:
         )
         return app_bundle
 
-    app_dir = DIST_DIR / "EG-Lipi"
+    app_dir = DIST_DIR / "eg-lipi"
     if not app_dir.is_dir():
         raise FileNotFoundError(f"Expected PyInstaller directory at {app_dir}")
     _prune_bloat(app_dir)
@@ -214,7 +214,7 @@ def assemble_portable_folder(
     *,
     clean_work: bool = False,
 ) -> tuple[Path, Path]:
-    """Assemble the portable app folder inside `build/EG-Lipi/` with `.portable` marker."""
+    """Assemble the portable app folder inside `build/eg-lipi/` with `.portable` marker."""
     portable_dir = PORTABLE_OUTPUT_DIR
     if portable_dir.exists():
         shutil.rmtree(portable_dir)
@@ -222,20 +222,20 @@ def assemble_portable_folder(
 
     if sys.platform == "darwin":
         portable_dir.mkdir(parents=True, exist_ok=True)
-        dest_app = portable_dir / "EG-Lipi.app"
+        dest_app = portable_dir / "eg-lipi.app"
         shutil.copytree(built_target, dest_app, symlinks=True)
-        exe_path = dest_app / "Contents" / "MacOS" / "EG-Lipi"
+        exe_path = dest_app / "Contents" / "MacOS" / "eg-lipi"
     else:
         shutil.copytree(built_target, portable_dir, symlinks=True)
-        exe_name = "EG-Lipi.exe" if sys.platform == "win32" else "EG-Lipi"
+        exe_name = "eg-lipi.exe" if sys.platform == "win32" else "eg-lipi"
         exe_path = portable_dir / exe_name
 
     (portable_dir / ".portable").write_text(
-        "EG-Lipi portable mode marker. Delete this file to use OS standard app data directories.\n",
+        "eg-lipi portable mode marker. Delete this file to use OS standard app data directories.\n",
         encoding="utf-8",
     )
     (portable_dir / "PORTABLE_README.txt").write_text(
-        f"EG-Lipi v{version} (Portable Edition)\n"
+        f"eg-lipi v{version} (Portable Edition)\n"
         "=====================================\n\n"
         "This folder is self-contained and does not require installation.\n"
         "Because `.portable` is present beside the application, recent history and\n"
@@ -279,7 +279,7 @@ def smoke_test_binary(exe_path: Path, portable_dir: Path, version: str) -> None:
         timeout=30,
         check=True,
     )
-    expected = f"EG-Lipi {version}"
+    expected = f"eg-lipi {version}"
     output = proc.stdout.strip()
     if sys.platform == "win32":
         if output and output != expected:
@@ -293,13 +293,13 @@ def create_archive(portable_dir: Path, version: str, *, lite: bool = False) -> P
     """Package the portable directory into a platform-appropriate archive."""
     RELEASE_DIR.mkdir(parents=True, exist_ok=True)
     suffix = "-lite-portable" if lite else "-portable"
-    stem = f"EG-Lipi-v{version}-{os_slug()}-{normalized_arch()}{suffix}"
+    stem = f"eg-lipi-v{version}-{os_slug()}-{normalized_arch()}{suffix}"
 
     if sys.platform == "win32":
         archive_path = RELEASE_DIR / f"{stem}.zip"
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
             for item in sorted(portable_dir.rglob("*")):
-                arcname = Path("EG-Lipi") / item.relative_to(portable_dir)
+                arcname = Path("eg-lipi") / item.relative_to(portable_dir)
                 if item.is_dir():
                     continue
                 zf.write(item, arcname.as_posix())
@@ -315,12 +315,12 @@ def create_archive(portable_dir: Path, version: str, *, lite: bool = False) -> P
 
     archive_path = RELEASE_DIR / f"{stem}.tar.gz"
     with tarfile.open(archive_path, "w:gz") as tf:
-        tf.add(portable_dir, arcname="EG-Lipi")
+        tf.add(portable_dir, arcname="eg-lipi")
     return archive_path
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build portable EG-Lipi distribution archive.")
+    parser = argparse.ArgumentParser(description="Build portable eg-lipi distribution archive.")
     parser.add_argument(
         "--smoke-test",
         action="store_true",
@@ -339,7 +339,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     version = read_version()
-    print(f"Building EG-Lipi v{version} portable bundle for {os_slug()}-{normalized_arch()}...")
+    print(f"Building eg-lipi v{version} portable bundle for {os_slug()}-{normalized_arch()}...")
     built_target = run_pyinstaller(lite=args.lite)
     portable_dir, exe_path = assemble_portable_folder(
         built_target, version, clean_work=not args.keep_dist

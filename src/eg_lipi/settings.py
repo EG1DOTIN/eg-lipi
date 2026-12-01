@@ -30,7 +30,7 @@ def get_settings_file_path() -> Path:
 
 @dataclass(frozen=True, slots=True)
 class AppSettings:
-    """Immutable snapshot of EG-Lipi preferences (always dark theme)."""
+    """Immutable snapshot of eg-lipi preferences (always dark theme)."""
 
     system_tray: bool = False
     font_size: int = DEFAULT_FONT_SIZE

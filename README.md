@@ -1,4 +1,4 @@
-# <img src="assets/icons/eg-lipi.png" alt="EG-Lipi" width="40" align="absmiddle" /> EG-Lipi
+# <img src="assets/icons/eg-lipi.png" alt="eg-lipi" width="40" align="absmiddle" /> eg-lipi
 
 [![Version](https://img.shields.io/badge/version-1.1.0-2563eb.svg)](./VERSION)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-16a34a.svg)](./LICENSE)
@@ -13,11 +13,11 @@
 
 ## 📸 Screenshots
 
-![EG-Lipi Emoji Picker](docs/screenshots/emoji-picker.png)
+![eg-lipi Emoji Picker](docs/screenshots/emoji-picker.png)
 
-| Offline Hindi Typing (`pahaad` → `पहाड़` + Akshar Board) | Math & Special Characters (929 Symbols) |
+| Offline Hindi Typing (`namaste` → `नमस्ते` + Akshar Board) | Math & Special Characters (929 Symbols) |
 | :---: | :---: |
-| ![EG-Lipi Hindi Typing](docs/screenshots/hindi-typing.png) | ![EG-Lipi Math and Special Symbols](docs/screenshots/math-symbols.png) |
+| ![eg-lipi Hindi Typing](docs/screenshots/hindi-typing.png) | ![eg-lipi Math and Special Symbols](docs/screenshots/math-symbols.png) |
 
 ---
 
@@ -27,7 +27,7 @@
 | :--- | :--- | :--- |
 | **😀 Emojis** | **1,906** base emojis (**3,781** with skin tones) across 9 Unicode 16.0 categories + `Recent` & `All`, search by name or `U+XXXX` codepoint | **100% Offline** |
 | **∑ Math & Special** | **929** curated non-alphabet symbols (`Math & Logic`, `Arrows`, `Currency & Units`, `Punctuation`, `Shapes & UI`, `Box & Blocks`) | **100% Offline** |
-| **अ Hindi Typing** | Phonetic Roman → Devanagari (`pahaad` → `पहाड़`), ranked word suggestions (`1..N` + click overrides), and interactive **Hindi Akshar Board** | **100% Offline** |
+| **अ Hindi Typing** | Phonetic Roman → Devanagari (`namaste` → `नमस्ते`), ranked word suggestions (`1..N` + click overrides), and interactive **Hindi Akshar Board** | **100% Offline** |
 | **🔄 Translator** | On-demand Argos `.argosmodel` packs powered by lightweight `ctranslate2` + `sentencepiece` (direct & 2-hop English pivot, ~44 MB runtime vs ~3–5 GB full PyTorch stacks) | **Online only to download packs; 100% Offline to translate** |
 | **🔤 Font Setup** | Detects installed emoji fonts and installs **Noto Color Emoji** per-user, via system package manager (`pkexec`), or from local `.ttf`/`.otf`/`.ttc` files | **Local install offline; download over HTTPS** |
 | **⚙️ Tray, History & UI** | Dark slate theme, bounded font scaling (`10–28px`), optional **System Tray** mode (stays running on close until right-click Exit), and **1–50 MB FIFO rotating copy history** | **100% Local (`settings.json`, `history.jsonl`)** |
@@ -38,10 +38,10 @@
 
 ### Option 1: Prebuilt Setups & Portable Releases (Windows, macOS, Linux)
 
-Download either the **Native Setup** or **Zero-Install Portable** bundle from [GitHub Releases](https://github.com/EG1DOTIN/EG-Lipi/releases) (**Standard** with offline translation runtime, or smaller **Lite** without it):
+Download either the **Native Setup** or **Zero-Install Portable** bundle from [GitHub Releases](https://github.com/EG1DOTIN/eg-lipi/releases) (**Standard** with offline translation runtime, or smaller **Lite** without it):
 
-- **Native Setups:** Windows Inno Setup (`-setup.exe`), Linux Debian/Ubuntu (`-setup.deb` → `sudo apt install ./EG-Lipi-*.deb`), macOS (`-setup.dmg`).
-- **Portable Archives:** Extract anywhere (including a USB drive) and launch `EG-Lipi.exe` / `EG-Lipi.app` / `./EG-Lipi`. Portable archives ship with `.portable`, keeping recent history and downloaded packs inside `./data/`.
+- **Native Setups:** Windows Inno Setup (`-setup.exe`), Linux Debian/Ubuntu (`-setup.deb` → `sudo apt install ./eg-lipi-*.deb`), macOS (`-setup.dmg`).
+- **Portable Archives:** Extract anywhere (including a USB drive) and launch `eg-lipi.exe` / `eg-lipi.app` / `./eg-lipi`. Portable archives ship with `.portable`, keeping recent history and downloaded packs inside `./data/`.
 
 ### Option 2: Run from Source
 
@@ -54,7 +54,7 @@ pip install -r requirements.txt
 sudo apt install python3-wxgtk4.0 fontconfig
 pip install ctranslate2 sentencepiece
 
-# 2. Launch EG-Lipi
+# 2. Launch eg-lipi
 python3 main.py
 ```
 
@@ -70,7 +70,7 @@ python3 main.py --simulate-no-font  # Preview missing-emoji-font prompt
 
 ## 🧳 Portable Mode
 
-EG-Lipi supports three writable storage modes (details in [Security, Privacy & Portability](./docs/security-and-privacy.md)):
+eg-lipi supports three writable storage modes (details in [Security, Privacy & Portability](./docs/security-and-privacy.md)):
 
 1. **Portable Folder Mode** (`--portable`, `EG_LIPI_PORTABLE=1`, or `.portable` marker beside the executable) → `./data/`
 2. **Custom Directory** (`EG_LIPI_DATA_DIR=/path/to/dir`) → custom path

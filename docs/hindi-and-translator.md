@@ -31,7 +31,7 @@ flowchart LR
 
 ### Why `ctranslate2` + `sentencepiece` Instead of Full `argostranslate`?
 
-| Property | Full `argostranslate` | EG-Lipi Lightweight Runner |
+| Property | Full `argostranslate` | eg-lipi Lightweight Runner |
 | :--- | :--- | :--- |
 | **Installed Packages** | ~83 packages (`torch`, `cuda-toolkit`, `spacy`, `stanza`) | **4 packages** (`ctranslate2`, `sentencepiece`, `numpy`, `pyyaml`) |
 | **Download Footprint** | ~3–5 GB (includes CUDA runtime) | **~44 MB** CPU-only wheels |

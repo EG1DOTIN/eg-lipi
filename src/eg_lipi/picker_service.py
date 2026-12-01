@@ -1,4 +1,4 @@
-"""Shared picker state and filtering logic for the EG-Lipi UI."""
+"""Shared picker state and filtering logic for the eg-lipi UI."""
 
 from __future__ import annotations
 

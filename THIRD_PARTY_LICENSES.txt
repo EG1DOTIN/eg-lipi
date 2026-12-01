@@ -2,8 +2,8 @@ THIRD-PARTY SOFTWARE AND DATA LICENSES
 ======================================
 
 This file reproduces copyright notices and license terms for third-party
-software components and datasets bundled with or packaged alongside EG-Lipi.
-EG-Lipi itself is licensed under the Apache License, Version 2.0 (see LICENSE).
+software components and datasets bundled with or packaged alongside eg-lipi.
+eg-lipi itself is licensed under the Apache License, Version 2.0 (see LICENSE).
 
 -------------------------------------------------------------------------------
 1. Unicode® Emoji & Character Data (Unicode License v3)

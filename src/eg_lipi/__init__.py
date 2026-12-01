@@ -1,4 +1,4 @@
-"""EG-Lipi package."""
+"""eg-lipi package."""
 
 from eg_lipi.version import __version__
 

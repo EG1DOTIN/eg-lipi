@@ -52,7 +52,7 @@ class WxEmojiPickerFrame(wx.Frame):
         settings_store: SettingsStore | None = None,
         history_store: RotatingHistoryStore | None = None,
     ) -> None:
-        super().__init__(None, title="EG-Lipi", size=(980, 680))
+        super().__init__(None, title="eg-lipi", size=(980, 680))
         self.SetMinSize((680, 500))
         self.SetBackgroundColour(DARK_BG)
 
@@ -183,7 +183,7 @@ class WxEmojiPickerFrame(wx.Frame):
         self.Bind(wx.EVT_MENU, self._on_open_history, view_hist)
 
         help_menu = wx.Menu()
-        h_about = help_menu.Append(wx.ID_ABOUT, "About EG-Lipi")
+        h_about = help_menu.Append(wx.ID_ABOUT, "About eg-lipi")
 
         self._menus = {
             "File": file_menu,
@@ -246,7 +246,7 @@ class WxEmojiPickerFrame(wx.Frame):
         h_sizer.Add(logo_widget, 0, wx.ALIGN_CENTER_VERTICAL | wx.LEFT | wx.RIGHT, 14)
 
         brand_stack = wx.BoxSizer(wx.VERTICAL)
-        title_lbl = wx.StaticText(header, label="EG-Lipi")
+        title_lbl = wx.StaticText(header, label="eg-lipi")
         tf = title_lbl.GetFont()
         tf.SetPointSize(16)
         tf.SetWeight(wx.FONTWEIGHT_BOLD)
@@ -487,10 +487,10 @@ class WxEmojiPickerFrame(wx.Frame):
         )
         if wx_adv is None:
             return {
-                "name": "EG-Lipi",
+                "name": "eg-lipi",
                 "version": __version__,
                 "description": description,
-                "copyright": "Copyright 2026 EG-Lipi Authors",
+                "copyright": "Copyright 2026 eg-lipi Authors",
                 "license": "Apache License 2.0",
                 "website": "https://eg1.in",
             }
@@ -498,14 +498,14 @@ class WxEmojiPickerFrame(wx.Frame):
         icon = load_wx_app_icon(64)
         if icon is not None and icon.IsOk():
             info.SetIcon(icon)
-        info.SetName("EG-Lipi")
+        info.SetName("eg-lipi")
         info.SetVersion(__version__)
         info.SetDescription(description)
         info.SetWebSite("https://eg1.in", "https://eg1.in")
-        info.SetCopyright("Copyright 2026 EG-Lipi Authors")
+        info.SetCopyright("Copyright 2026 eg-lipi Authors")
         info.SetLicense(
             "Licensed under the Apache License, Version 2.0.\n"
-            "See LICENSE and NOTICE distributed with EG-Lipi for full terms and attributions."
+            "See LICENSE and NOTICE distributed with eg-lipi for full terms and attributions."
         )
         return info
 
@@ -515,8 +515,8 @@ class WxEmojiPickerFrame(wx.Frame):
             wx_adv.AboutBox(info, self)
             return
         wx.MessageBox(
-            f"EG-Lipi v{__version__}\n\n{info['description']}\n\n{info['copyright']} • {info['license']}",
-            "About EG-Lipi",
+            f"eg-lipi v{__version__}\n\n{info['description']}\n\n{info['copyright']} • {info['license']}",
+            "About eg-lipi",
             wx.OK | wx.ICON_INFORMATION,
             self,
         )
@@ -541,13 +541,13 @@ class WxEmojiPickerFrame(wx.Frame):
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="EG-Lipi — Cross-Platform wxPython Emoji, Math, Hindi & Offline Translator"
+        description="eg-lipi — Cross-Platform wxPython Emoji, Math, Hindi & Offline Translator"
     )
     parser.add_argument(
         "--version",
         "-V",
         action="store_true",
-        help="Print EG-Lipi version and exit",
+        help="Print eg-lipi version and exit",
     )
     parser.add_argument(
         "--portable",
@@ -563,7 +563,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.version:
         if sys.stdout is not None:
-            print(f"EG-Lipi {__version__}")
+            print(f"eg-lipi {__version__}")
         return 0
     if args.portable:
         enable_portable_mode(True)

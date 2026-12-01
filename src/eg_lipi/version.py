@@ -1,4 +1,4 @@
-"""Single-source-of-truth version loader for EG-Lipi."""
+"""Single-source-of-truth version loader for eg-lipi."""
 
 from __future__ import annotations
 

@@ -56,7 +56,7 @@ def load_wx_icon_bundle() -> wx.IconBundle:
 if wx_adv is not None:
 
     class WxTrayIcon(wx_adv.TaskBarIcon):
-        """System tray icon keeping EG-Lipi resident until right-click Exit."""
+        """System tray icon keeping eg-lipi resident until right-click Exit."""
 
         def __init__(
             self,
@@ -68,7 +68,7 @@ if wx_adv is not None:
             self._on_exit = on_exit
             icon = load_wx_app_icon(32)
             if icon is not None:
-                self.SetIcon(icon, "EG-Lipi — Click to Show/Hide, Right-click to Exit")
+                self.SetIcon(icon, "eg-lipi — Click to Show/Hide, Right-click to Exit")
             self.Bind(wx_adv.EVT_TASKBAR_LEFT_DCLICK, lambda _e: self._on_toggle_window())
             self.Bind(wx_adv.EVT_TASKBAR_LEFT_DOWN, lambda _e: self._on_toggle_window())
             self.Bind(wx.EVT_MENU, lambda _e: self._on_toggle_window(), id=_ID_TOGGLE)
@@ -76,9 +76,9 @@ if wx_adv is not None:
 
         def CreatePopupMenu(self) -> wx.Menu:  # noqa: N802
             menu = wx.Menu()
-            menu.Append(_ID_TOGGLE, "Show / Hide EG-Lipi")
+            menu.Append(_ID_TOGGLE, "Show / Hide eg-lipi")
             menu.AppendSeparator()
-            menu.Append(_ID_EXIT, "Exit EG-Lipi")
+            menu.Append(_ID_EXIT, "Exit eg-lipi")
             return menu
 else:
 

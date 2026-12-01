@@ -1,7 +1,7 @@
-EG-Lipi
-Copyright 2026 EG-Lipi Authors
+eg-lipi
+Copyright 2026 eg-lipi Authors
 
-This product includes software developed for the EG-Lipi project
+This product includes software developed for the eg-lipi project
 (https://eg1.in — cross-platform emoji, math/special character picker,
 offline Hindi typing assistant, and offline neural translator).
 
@@ -26,5 +26,5 @@ Trademark & Non-Endorsement Notice:
   PyYAML, CTranslate2, SentencePiece, Argos Translate, and Google / Noto are the
   properties or trademarks of their respective owners.
 - All third-party product names, fonts, and formats are referenced strictly to
-  identify compatibility and attribution; EG-Lipi is an independent open-source
+  identify compatibility and attribution; eg-lipi is an independent open-source
   project with no official affiliation or endorsement implied.

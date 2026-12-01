@@ -77,14 +77,14 @@ class TestPortabilityAndSecurity(unittest.TestCase):
             with (
                 mock.patch.object(sys, "frozen", True, create=True),
                 mock.patch.object(sys, "_MEIPASS", str(tmp_path / "_internal"), create=True),
-                mock.patch.object(sys, "executable", str(tmp_path / "EG-Lipi.exe")),
+                mock.patch.object(sys, "executable", str(tmp_path / "eg-lipi.exe")),
             ):
                 self.assertEqual(get_bundle_root(), (tmp_path / "_internal").resolve())
                 self.assertEqual(get_portable_root(), tmp_path.resolve())
                 self.assertTrue(is_portable_mode())
                 self.assertEqual(get_app_data_dir(), tmp_path.resolve() / "data")
 
-            mac_app = tmp_path / "EG-Lipi.app" / "Contents" / "MacOS" / "EG-Lipi"
+            mac_app = tmp_path / "eg-lipi.app" / "Contents" / "MacOS" / "eg-lipi"
             mac_app.parent.mkdir(parents=True)
             mac_app.write_text("", encoding="utf-8")
             with (
@@ -97,13 +97,13 @@ class TestPortabilityAndSecurity(unittest.TestCase):
         version_text = (PROJECT_DIR / "VERSION").read_text(encoding="utf-8").strip()
         self.assertRegex(version_text, r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
         self.assertEqual(__version__, version_text)
-        self.assertEqual(USER_AGENT, f"EG-Lipi/{version_text}")
+        self.assertEqual(USER_AGENT, f"eg-lipi/{version_text}")
 
         buf = io.StringIO()
         with redirect_stdout(buf):
             rc = launcher.main(["--version"])
         self.assertEqual(rc, 0)
-        self.assertEqual(buf.getvalue().strip(), f"EG-Lipi {version_text}")
+        self.assertEqual(buf.getvalue().strip(), f"eg-lipi {version_text}")
 
         # Simulate Windows --windowed mode where sys.stdout can be None.
         with mock.patch.object(sys, "stdout", None):
@@ -121,11 +121,11 @@ class TestPortabilityAndSecurity(unittest.TestCase):
             (fake_built / "_internal" / "assets" / "emoji_data.json").write_text("{}", encoding="utf-8")
             (fake_built / "_internal" / "assets" / "eg-lipi.png").write_bytes(b"PNG")
             (fake_built / "_internal" / "VERSION").write_text(version_text, encoding="utf-8")
-            exe_file = fake_built / "EG-Lipi"
-            exe_file.write_text("#!/bin/sh\necho EG-Lipi " + version_text + "\n", encoding="utf-8")
+            exe_file = fake_built / "eg-lipi"
+            exe_file.write_text("#!/bin/sh\necho eg-lipi " + version_text + "\n", encoding="utf-8")
 
             with (
-                mock.patch.object(build_portable, "PORTABLE_OUTPUT_DIR", tmp_path / "build" / "EG-Lipi"),
+                mock.patch.object(build_portable, "PORTABLE_OUTPUT_DIR", tmp_path / "build" / "eg-lipi"),
                 mock.patch.object(build_portable, "RELEASE_DIR", tmp_path / "release"),
                 mock.patch.object(sys, "platform", "linux"),
             ):
@@ -137,7 +137,7 @@ class TestPortabilityAndSecurity(unittest.TestCase):
                 self.assertTrue(exe_out.is_file())
 
                 with mock.patch("subprocess.run") as mock_run:
-                    mock_run.return_value = mock.Mock(stdout=f"EG-Lipi {version_text}\n")
+                    mock_run.return_value = mock.Mock(stdout=f"eg-lipi {version_text}\n")
                     build_portable.smoke_test_binary(exe_out, portable_dir, version_text)
                     mock_run.assert_called_once()
 
@@ -157,18 +157,18 @@ class TestPortabilityAndSecurity(unittest.TestCase):
             tmp_path = Path(tmp)
             built = tmp_path / "built"
             built.mkdir()
-            (built / "EG-Lipi.exe").write_bytes(b"MZ")
+            (built / "eg-lipi.exe").write_bytes(b"MZ")
             iss = build_setup.render_inno_script(
-                built, tmp_path / "legal", tmp_path / "out", "EG-Lipi-test-setup", version_text
+                built, tmp_path / "legal", tmp_path / "out", "eg-lipi-test-setup", version_text
             )
             self.assertIn(f"AppVersion={version_text}", iss)
             self.assertIn("https://eg1.in", iss)
-            self.assertIn("EG-Lipi.exe", iss)
+            self.assertIn("eg-lipi.exe", iss)
 
             if sys.platform.startswith("linux") and shutil.which("dpkg-deb"):
                 linux_built = tmp_path / "linux_built"
                 linux_built.mkdir()
-                (linux_built / "EG-Lipi").write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
+                (linux_built / "eg-lipi").write_text("#!/bin/sh\necho ok\n", encoding="utf-8")
                 with (
                     mock.patch.object(build_setup, "BUILD_DIR", tmp_path / "build"),
                     mock.patch.object(build_setup, "RELEASE_DIR", tmp_path / "release"),

@@ -9,7 +9,7 @@ from typing import Callable
 
 from eg_lipi.version import __version__
 
-USER_AGENT = f"EG-Lipi/{__version__}"
+USER_AGENT = f"eg-lipi/{__version__}"
 DEFAULT_MAX_BYTES = 512 * 1024 * 1024  # 512 MiB upper bound
 
 

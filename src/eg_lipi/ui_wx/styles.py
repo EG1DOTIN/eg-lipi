@@ -1,4 +1,4 @@
-"""wxPython dark-theme styling helpers for EG-Lipi."""
+"""wxPython dark-theme styling helpers for eg-lipi."""
 
 from __future__ import annotations
 

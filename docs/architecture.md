@@ -2,7 +2,7 @@
 
 ## High-Level Design
 
-EG-Lipi separates **small, single-purpose domain services** from the unified cross-platform **wxPython UI** ([ui_wx](../src/eg_lipi/ui_wx/README.md)) through [PickerService](../src/eg_lipi/picker_service.py).
+eg-lipi separates **small, single-purpose domain services** from the unified cross-platform **wxPython UI** ([ui_wx](../src/eg_lipi/ui_wx/README.md)) through [PickerService](../src/eg_lipi/picker_service.py).
 
 ```mermaid
 flowchart TD

@@ -1,6 +1,6 @@
-# EG-Lipi Documentation
+# eg-lipi Documentation
 
-Welcome to the detailed technical and user documentation for **EG-Lipi** (cross-platform emoji, math/special character picker, offline Hindi typing assistant, and offline neural translator).
+Welcome to the detailed technical and user documentation for **eg-lipi** (cross-platform emoji, math/special character picker, offline Hindi typing assistant, and offline neural translator).
 
 ## Documentation Index
 

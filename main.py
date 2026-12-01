@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable cross-platform entry point for EG-Lipi (unified wxPython UI)."""
+"""Portable cross-platform entry point for eg-lipi (unified wxPython UI)."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def main(argv: list[str] | None = None) -> int:
         "--version",
         "-V",
         action="store_true",
-        help="Print EG-Lipi version and exit",
+        help="Print eg-lipi version and exit",
     )
     parser.add_argument(
         "--portable",
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if known.version:
         if sys.stdout is not None:
-            print(f"EG-Lipi {__version__}")
+            print(f"eg-lipi {__version__}")
         return 0
 
     if known.portable:

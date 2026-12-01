@@ -1,6 +1,6 @@
 # Unified Cross-Platform GUI Architecture
 
-EG-Lipi uses **wxPython** ([ui_wx](../src/eg_lipi/ui_wx/README.md)) as its single unified GUI across **Windows, macOS, and Linux** — eliminating duplicate UI layers while rendering natively on every platform.
+eg-lipi uses **wxPython** ([ui_wx](../src/eg_lipi/ui_wx/README.md)) as its single unified GUI across **Windows, macOS, and Linux** — eliminating duplicate UI layers while rendering natively on every platform.
 
 ## Platform Backing
 
