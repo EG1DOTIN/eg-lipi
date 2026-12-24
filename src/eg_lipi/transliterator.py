@@ -8,6 +8,11 @@ from eg_lipi.hindi_english_words import HINGLISH_WORDS
 from eg_lipi.hindi_lexicon import COMMON_WORDS, CONSONANTS, HINDI_AKSHAR_BOARD, VOWELS
 from eg_lipi.hindi_loanwords import LOAN_WORDS
 from eg_lipi.hindi_places import PLACES_AND_WORDS
+from eg_lipi.indian_english_g2p import (
+    has_english_morphology,
+    indian_english_g2p_candidates,
+    transliterate_indian_english,
+)
 
 HALANT = "्"
 ANUSVARA = "ं"
@@ -194,7 +199,12 @@ def transliterate_word_to_hindi(word: str) -> str:
     lower = word.lower()
     if lower in _COMBINED_LEXICON:
         return _COMBINED_LEXICON[lower]
-    return _phonetic_word(_normalize_word_case(word))
+    normalized = _normalize_word_case(word)
+    if normalized == lower and has_english_morphology(lower):
+        eng = transliterate_indian_english(lower)
+        if eng:
+            return eng
+    return _phonetic_word(normalized)
 
 
 def _iter_positions(text: str, sub: str) -> list[int]:
@@ -270,8 +280,17 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
 
     if lower in _COMBINED_LEXICON:
         push(_COMBINED_LEXICON[lower])
+    # Rank general Indian-English G2P candidates right up front for English-shaped words
+    # (e.g. unseen `conductor` -> `कंडक्टर`, `inductor` -> `इंडक्टर`, `projector` -> `प्रोजेक्टर`).
+    is_eng_shape = has_english_morphology(lower) and lower not in _COMBINED_LEXICON
+    if is_eng_shape:
+        for g2p_cand in indian_english_g2p_candidates(lower):
+            push(g2p_cand)
     base = _phonetic_word(cleaned)
     push(base)
+    if not is_eng_shape:
+        for g2p_cand in indian_english_g2p_candidates(lower):
+            push(g2p_cand)
 
     max_pool = max(limit + 8, 14)
 

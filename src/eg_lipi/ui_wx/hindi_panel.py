@@ -100,7 +100,7 @@ class WxHindiTypingPanel(wx.Panel):
         text_row = wx.BoxSizer(wx.HORIZONTAL)
         in_box = wx.StaticBoxSizer(wx.VERTICAL, self._text_pane, "Type in English (Romanized Hindi)")
         self.input_ctrl = wx.TextCtrl(self._text_pane, style=wx.TE_MULTILINE)
-        self.input_ctrl.SetHint("Type Hinglish here (e.g. namaste, dungarpur, doctor, pahaad, ganga, a.n)...")
+        self.input_ctrl.SetHint("Type Hinglish here (e.g. namaste)...")
         self.input_ctrl.Bind(wx.EVT_TEXT, lambda _e: self._update_output())
         self.input_ctrl.Bind(wx.EVT_KEY_DOWN, self._on_input_key_down)
         self.input_ctrl.Bind(wx.EVT_KEY_UP, self._on_caret_moved)

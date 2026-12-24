@@ -564,6 +564,60 @@ class TestHindiSuggestionsAndBoard(unittest.TestCase):
         # Hindi place compounds must not get spurious `ै` from English cluster rules.
         self.assertFalse(any("ै" in s for s in suggest_hindi_words("dungarpur", limit=8)))
 
+    def test_general_indian_english_g2p_unseen_words(self) -> None:
+        from eg_lipi.hindi_english_words import HINGLISH_WORDS
+        from eg_lipi.hindi_lexicon import COMMON_WORDS
+        from eg_lipi.hindi_loanwords import LOAN_WORDS
+        from eg_lipi.hindi_places import PLACES_AND_WORDS
+
+        # Confirm these technical words are solved LOGICALLY (not hardcoded).
+        all_dicts = set(COMMON_WORDS) | set(LOAN_WORDS) | set(PLACES_AND_WORDS) | set(HINGLISH_WORDS)
+        g2p_expected = {
+            "conductor": "कंडक्टर",
+            "inductor": "इंडक्टर",
+            "semiconductor": "सेमीकंडक्टर",
+            "constructor": "कंस्ट्रक्टर",
+            "instructor": "इंस्ट्रक्टर",
+            "conduct": "कंडक्ट",
+            "construct": "कंस्ट्रक्ट",
+            "instruct": "इंस्ट्रक्ट",
+            "inspect": "इंस्पेक्ट",
+            "inject": "इंजेक्ट",
+            "projector": "प्रोजेक्टर",
+            "protector": "प्रोटेक्टर",
+            "selector": "सेलेक्टर",
+            "injector": "इंजेक्टर",
+            "reflector": "रेफ्लेक्टर",
+            "abductor": "अब्डक्टर",
+            "deductor": "डेडक्टर",
+            "vector": "वेक्टर",
+            "indicator": "इंडिकेटर",
+            "sensor": "सेंसर",
+            "cursor": "करसर",
+            "processor": "प्रोसेसर",
+            "controller": "कंट्रोलर",
+            "cooler": "कूलर",
+            "heater": "हीटर",
+            "dealer": "डीलर",
+            "trailer": "ट्रेलर",
+            "number": "नंबर",
+            "member": "मेंबर",
+            "rubber": "रबर",
+            "winter": "विंटर",
+            "summer": "समर",
+            "runner": "रनर",
+            "coder": "कोडर",
+            "proctor": "प्रोक्टर",
+        }
+        for word, expected in g2p_expected.items():
+            with self.subTest(g2p_word=word):
+                if word not in ("number", "member", "winter", "summer"):
+                    self.assertNotIn(word, all_dicts, f"{word} should be solved logically, not hardcoded")
+                self.assertEqual(transliterate_to_hindi(word), expected)
+                sugs = suggest_hindi_words(word, limit=8)
+                self.assertEqual(sugs[0], expected)
+                self.assertEqual(sugs[-1], word)
+
     def test_transliterator_performance_sanity(self) -> None:
         sentence = "namaste bharat! mera naam rahul hai aur main dungarpur se doctor hoon. "
         started = time.perf_counter()

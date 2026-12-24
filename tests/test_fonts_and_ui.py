@@ -136,6 +136,10 @@ class TestWxWindow(unittest.TestCase):
 
                 frame._set_mode("hindi")
                 self.assertFalse(hasattr(frame.hindi_panel, "_sug_placeholder"))
+                self.assertEqual(
+                    frame.hindi_panel.input_ctrl.GetHint(),
+                    "Type Hinglish here (e.g. namaste)...",
+                )
                 pooled_ids = [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons]
                 self.assertEqual(len(pooled_ids), 8)
                 self.assertEqual(frame.hindi_panel.board_notebook.GetPageCount(), 5)
