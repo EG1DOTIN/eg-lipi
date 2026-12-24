@@ -458,6 +458,112 @@ class TestHindiSuggestionsAndBoard(unittest.TestCase):
         self.assertIn("ड़", AKSHAR_TYPING_HINTS)
         self.assertIn("क्ष", AKSHAR_TYPING_HINTS)
 
+    def test_indian_english_hinglish_and_verbatim_english_suggestions(self) -> None:
+        from eg_lipi.hindi_english_words import HINGLISH_WORDS
+        from eg_lipi.hindi_lexicon import COMMON_WORDS
+        from eg_lipi.hindi_places import PLACES_AND_WORDS
+
+        # Hinglish dictionary must never shadow core Hindi words or places.
+        self.assertEqual(set(HINGLISH_WORDS) & set(COMMON_WORDS), set())
+        self.assertEqual(set(HINGLISH_WORDS) & set(PLACES_AND_WORDS), set())
+
+        # Exact user-reported sentence.
+        self.assertEqual(transliterate_to_hindi("mera stand clear hai"), "मेरा स्टैंड क्लियर है")
+        self.assertEqual(
+            transliterate_to_hindi("mera stand clear hai aur doctor payment online booking ready hai"),
+            "मेरा स्टैंड क्लियर है और डॉक्टर पेमेंट ऑनलाइन बुकिंग रेडी है",
+        )
+
+        # Broad Indian-English Hinglish vocabulary checks.
+        hinglish_expected = {
+            "stand": "स्टैंड",
+            "standing": "स्टैंडिंग",
+            "clear": "क्लियर",
+            "clean": "क्लीन",
+            "start": "स्टार्ट",
+            "state": "स्टेट",
+            "status": "स्टेटस",
+            "stage": "स्टेज",
+            "staff": "स्टाफ",
+            "study": "स्टडी",
+            "style": "स्टाइल",
+            "story": "स्टोरी",
+            "strong": "स्ट्रांग",
+            "standard": "स्टैंडर्ड",
+            "smart": "स्मार्ट",
+            "special": "स्पेशल",
+            "hand": "हैंड",
+            "land": "लैंड",
+            "brand": "ब्रांड",
+            "grand": "ग्रैंड",
+            "back": "बैक",
+            "black": "ब्लैक",
+            "track": "ट्रैक",
+            "trade": "ट्रेड",
+            "trend": "ट्रेंड",
+            "traffic": "ट्रैफिक",
+            "transfer": "ट्रांसफर",
+            "travel": "ट्रैवल",
+            "drive": "ड्राइव",
+            "dream": "ड्रीम",
+            "drink": "ड्रिंक",
+            "dress": "ड्रेस",
+            "plan": "प्लान",
+            "scan": "स्कैन",
+            "app": "ऐप",
+            "map": "मैप",
+            "chat": "चैट",
+            "near": "नियर",
+            "dear": "डियर",
+            "year": "ईयर",
+            "real": "रियल",
+            "deal": "डील",
+            "read": "रीड",
+            "easy": "इजी",
+            "payment": "पेमेंट",
+            "comment": "कमेंट",
+            "document": "डॉक्यूमेंट",
+            "government": "गवर्नमेंट",
+            "management": "मैनेजमेंट",
+            "booking": "बुकिंग",
+            "typing": "टाइपिंग",
+            "question": "क्वेश्चन",
+            "condition": "कंडीशन",
+            "position": "पोजीशन",
+            "location": "लोकेशन",
+            "information": "इंफॉर्मेशन",
+            "application": "एप्लीकेशन",
+            "default": "डिफ़ॉल्ट",
+            "perfect": "परफेक्ट",
+            "select": "सिलेक्ट",
+            "product": "प्रोडक्ट",
+            "forward": "फॉरवर्ड",
+            "happy": "हैप्पी",
+            "ready": "रेडी",
+            "details": "डिटेल्स",
+        }
+        for rom, dev in hinglish_expected.items():
+            with self.subTest(hinglish=rom):
+                self.assertEqual(transliterate_to_hindi(rom), dev)
+
+        # Unseen words still get Indian-English variants (retroflex, ै, -ear, -tion, -ing).
+        self.assertIn("स्ट्रैंड", suggest_hindi_words("strand", limit=8))
+        self.assertIn("स्मियर", suggest_hindi_words("smear", limit=8))
+        self.assertTrue(any(s.endswith("शन") for s in suggest_hindi_words("gration", limit=8)))
+        self.assertTrue(any(s.endswith("िंग") for s in suggest_hindi_words("blazing", limit=8)))
+
+        # Original English word appears as last option for Hinglish typing when limit >= 2.
+        stand_sugs = suggest_hindi_words("stand", limit=8)
+        self.assertEqual(stand_sugs[0], "स्टैंड")
+        self.assertEqual(stand_sugs[-1], "stand")
+        self.assertEqual(suggest_hindi_words("clear", limit=8)[-1], "clear")
+        self.assertEqual(suggest_hindi_words("doctor", limit=8)[-1], "doctor")
+        # limit=1 still returns the primary Devanagari suggestion.
+        self.assertEqual(suggest_hindi_words("stand", limit=1), ["स्टैंड"])
+
+        # Hindi place compounds must not get spurious `ै` from English cluster rules.
+        self.assertFalse(any("ै" in s for s in suggest_hindi_words("dungarpur", limit=8)))
+
     def test_transliterator_performance_sanity(self) -> None:
         sentence = "namaste bharat! mera naam rahul hai aur main dungarpur se doctor hoon. "
         started = time.perf_counter()

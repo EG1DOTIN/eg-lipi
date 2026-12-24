@@ -82,11 +82,6 @@ class WxHindiTypingPanel(wx.Panel):
         )
         self.sug_panel = wx.Panel(self)
         self.sug_sizer = wx.WrapSizer(wx.HORIZONTAL)
-        self._sug_placeholder = wx.StaticText(
-            self.sug_panel,
-            label="Type or click a Roman word (e.g. 'dungarpur', 'doctor', 'pahaad', 'ganga', 'a.n') for suggestions...",
-        )
-        self.sug_sizer.Add(self._sug_placeholder, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 4)
         for idx in range(_MAX_SUGGESTIONS):
             btn = wx.Button(self.sug_panel, label="")
             btn.Bind(wx.EVT_BUTTON, lambda _e, i=idx: self._on_suggestion_clicked(i))
@@ -94,7 +89,7 @@ class WxHindiTypingPanel(wx.Panel):
             self.sug_sizer.Add(btn, 0, wx.ALL, 2)
             self._suggestion_buttons.append(btn)
         self.sug_panel.SetSizer(self.sug_sizer)
-        self._sug_box.Add(self.sug_panel, 1, wx.EXPAND)
+        self._sug_box.Add(self.sug_panel, 1, wx.EXPAND | wx.ALL, 2)
         root.Add(self._sug_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
 
         self.splitter = wx.SplitterWindow(self, style=wx.SP_LIVE_UPDATE | wx.SP_3DSASH)
@@ -216,7 +211,6 @@ class WxHindiTypingPanel(wx.Panel):
         self._sug_box.GetStaticBox().SetLabel(box_title)
         self.sug_panel.Freeze()
         try:
-            self._sug_placeholder.Show(not candidates)
             sug_font = self.GetFont()
             sug_font.SetPointSize(max(10, self._font_size - 2))
             for idx, btn in enumerate(self._suggestion_buttons):
@@ -245,12 +239,13 @@ class WxHindiTypingPanel(wx.Panel):
         event.Skip()
 
     def _on_open_help(self, _event) -> None:
-        with wx.Dialog(self, title="Hindi Typing Guide (100% Offline)", size=(640, 480)) as dlg:
+        with wx.Dialog(self, title="Hindi Typing Guide (100% Offline)", size=(720, 560)) as dlg:
+            dlg.SetMinSize((640, 440))
             sizer = wx.BoxSizer(wx.VERTICAL)
             text = wx.TextCtrl(
                 dlg,
                 value=format_typing_guide_text(),
-                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.HSCROLL,
+                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP,
             )
             mono = wx.Font(wx.FontInfo(10).Family(wx.FONTFAMILY_TELETYPE))
             text.SetFont(mono)
@@ -260,6 +255,10 @@ class WxHindiTypingPanel(wx.Panel):
             sizer.Add(close_btn, 0, wx.ALIGN_RIGHT | wx.RIGHT | wx.BOTTOM, 12)
             dlg.SetSizer(sizer)
             apply_dark_theme(dlg)
+            text.SetInsertionPoint(0)
+            text.ShowPosition(0)
+            wx.CallAfter(lambda t=text: (t.SetInsertionPoint(0), t.ShowPosition(0)) if t and not t.IsBeingDeleted() else None)
+            dlg.CentreOnParent()
             dlg.ShowModal()
 
     def _apply_suggestion(self, roman_word: str, hindi_word: str) -> None:

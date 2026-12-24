@@ -42,8 +42,9 @@ HINDI_TYPING_GUIDE: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
         "Smart Shortcuts & Tips",
         (
             ("Alt+1 .. Alt+8", "Pick suggestion for the word at cursor"),
+            ("Keep English word", "Original English appears as last option"),
             ("Click inside any word", "Show suggestions for that word"),
-            ("Hard/Soft 'c'", "doctor → डॉक्टर, city → सिटी, ck → क"),
+            ("Indian-English Hinglish", "stand → स्टैंड, clear → क्लियर, doctor → डॉक्टर"),
             ("Place suffixes", "pur, garh, nagar, ganj, dham, nath"),
             ("ALL-CAPS / Title-Case", "NAMASTE / Mera work without ITRANS quirks"),
         ),

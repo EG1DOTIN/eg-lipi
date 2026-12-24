@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from eg_lipi.hindi_english_words import HINGLISH_WORDS
 from eg_lipi.hindi_lexicon import COMMON_WORDS, CONSONANTS, HINDI_AKSHAR_BOARD, VOWELS
 from eg_lipi.hindi_loanwords import LOAN_WORDS
 from eg_lipi.hindi_places import PLACES_AND_WORDS
@@ -16,7 +17,12 @@ DEVANAGARI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९"
 
 # Do not greedily collapse `ng`->`ङ` or `ny`->`ञ`: in everyday Romanized Hindi
 # they almost always represent `ंग` (e.g. `ganga`, `dungarpur`) and `न्य` (`kanya`).
-_COMBINED_LEXICON: dict[str, str] = {**PLACES_AND_WORDS, **LOAN_WORDS, **COMMON_WORDS}
+_COMBINED_LEXICON: dict[str, str] = {
+    **HINGLISH_WORDS,
+    **PLACES_AND_WORDS,
+    **LOAN_WORDS,
+    **COMMON_WORDS,
+}
 _CONSONANT_KEYS = sorted(
     (k for k in CONSONANTS if k not in ("ng", "ny")),
     key=len,
@@ -149,6 +155,12 @@ def _phonetic_word_core(word: str) -> str:
                 out.append(CONSONANTS[c_key])
                 i += len(c_key)
 
+            # Indian-English `-ear` -> `ियर` (e.g. unseen `smear`, `spear`, `shear` -> `स्मियर`, etc.)
+            if word[i : i + 3].lower() == "ear" and (i + 3 == n or word[i + 3].lower() not in "aeiou"):
+                out.append("ियर")
+                i += 3
+                continue
+
             v_key = _match_prefix(word, i, _VOWEL_KEYS)
             if v_key is not None:
                 _, matra = VOWELS[v_key]
@@ -198,17 +210,49 @@ def _iter_positions(text: str, sub: str) -> list[int]:
 
 
 def _retroflex_form(word: str) -> str:
-    """Produce a combined retroflex spelling (initial d->D, t->T, internal d->R/D)."""
+    """Produce a combined retroflex spelling (initial d->D, t->T, English st/tr/dr/nd/nt/ld/lt/rt/rd)."""
     out = word
     if out.startswith("dh"):
         out = "Dh" + out[2:]
     elif out.startswith("d"):
         out = "D" + out[1:]
+    if out.startswith("st"):
+        out = "sT" + out[2:]
+    elif out.startswith("tr"):
+        out = "Tr" + out[2:]
+    elif out.startswith("dr"):
+        out = "Dr" + out[2:]
+    for src, dst in (("nd", "nD"), ("nt", "nT"), ("ld", "lD"), ("lt", "lT"), ("rd", "rD"), ("rt", "rT"), ("ct", "kT")):
+        if src in out:
+            out = out.replace(src, dst)
     if "th" in out:
         out = out.replace("th", "Th")
-    elif "t" in out:
+    elif "t" in out and "T" not in out:
         out = out.replace("t", "T")
     return out
+
+
+def _indian_english_variants(lower: str) -> list[str]:
+    """Generate Indian-English Devanagari variants for unseen Hinglish words."""
+    variants: list[str] = []
+    is_hindi_compound = any(lower.endswith(sfx) and len(lower) >= len(sfx) + 2 for sfx, _ in _COMPOUND_SUFFIXES)
+    retro = _retroflex_form(lower)
+    if retro != lower:
+        variants.append(_phonetic_word(retro))
+        # Indian-English `a` -> `ै` inside English clusters (e.g. `strand` -> `स्ट्रैंड`, `band` -> `बैंड`),
+        # skipped for Hindi compound place names (`...pur`/`...garh`/`...nagar`).
+        if not is_hindi_compound:
+            for idx, ch in enumerate(retro):
+                if ch == "a" and 0 < idx < len(retro) - 1 and retro[idx - 1] != "a" and retro[idx + 1] != "a":
+                    variants.append(_phonetic_word(retro[:idx] + "ai" + retro[idx + 1 :]))
+                    break
+    if lower.endswith("tion") and len(lower) > 4:
+        variants.append(_phonetic_word(lower[:-4]) + "शन")
+    elif lower.endswith("sion") and len(lower) > 4:
+        variants.append(_phonetic_word(lower[:-4]) + "जन")
+    if lower.endswith("ing") and len(lower) > 3:
+        variants.append(_phonetic_word(lower[:-3]) + "िंग")
+    return [v for v in variants if v]
 
 
 def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
@@ -240,7 +284,7 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
                 if len(suggestions) >= max_pool:
                     break
 
-    # Combined retroflex form (helps unseen loanwords like "daktor"/"proctor" -> "डक्टर"/"प्रोक्टर").
+    # Combined retroflex + Indian-English variants (e.g. unseen `stand`/`daktor`/`proctor`).
     retro = _retroflex_form(lower)
     if retro != lower:
         retro_dev = _phonetic_word(retro)
@@ -252,6 +296,9 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
             push(_phonetic_word(retro.replace("u", "oo", 1)))
         if "i" in retro:
             push(_phonetic_word(retro.replace("i", "ee", 1)))
+
+    for eng_var in _indian_english_variants(lower):
+        push(eng_var)
 
     # Chandra-o loanword variant for the raw phonetic form (e.g. "ो" -> "ॉ").
     if "ो" in base:
@@ -294,7 +341,22 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
                 if len(suggestions) >= limit:
                     break
 
-    return suggestions[:limit]
+    final = suggestions[:limit]
+    # Keep the raw English token available as the last option for Hinglish typing
+    # (just like Easy Hindi Typing / Google Input Tools), when limit >= 2.
+    raw_token = word.strip()
+    if (
+        limit >= 2
+        and len(raw_token) >= 2
+        and raw_token.isascii()
+        and raw_token.isalpha()
+        and raw_token not in final
+    ):
+        if len(final) >= limit:
+            final[-1] = raw_token
+        else:
+            final.append(raw_token)
+    return final
 
 
 def extract_last_word(text: str) -> str:

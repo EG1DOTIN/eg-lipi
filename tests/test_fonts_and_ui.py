@@ -135,6 +135,7 @@ class TestWxWindow(unittest.TestCase):
                 self.assertGreater(len(frame.picker_panel._rendered_entries), 0)
 
                 frame._set_mode("hindi")
+                self.assertFalse(hasattr(frame.hindi_panel, "_sug_placeholder"))
                 pooled_ids = [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons]
                 self.assertEqual(len(pooled_ids), 8)
                 self.assertEqual(frame.hindi_panel.board_notebook.GetPageCount(), 5)
