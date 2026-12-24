@@ -222,18 +222,32 @@ class TestWxWindow(unittest.TestCase):
                     self.assertEqual(history.count(), 0)
                     self.assertEqual(hdlg.listbox.GetCount(), 0)
 
-                # Verify system tray hides window on close until explicit exit
+                # Verify system tray hides window on close when tray is available,
+                # and refuses to hide (no trap) when no tray is available (e.g. headless xvfb).
                 frame.Show()
                 frame.tray_menu_item.Check(True)
                 frame._on_toggle_system_tray(None)
                 self.assertTrue(settings.current.system_tray)
-                close_evt = wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW)
-                close_evt.SetCanVeto(True)
-                frame._on_close(close_evt)
-                self.assertTrue(close_evt.GetVeto())
-                self.assertFalse(frame.IsShown())
+                self.assertIsNotNone(frame._tray_icon)
+
+                with mock.patch.object(frame._tray_icon, "is_available", return_value=True):
+                    close_evt = wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW)
+                    close_evt.SetCanVeto(True)
+                    frame._on_close(close_evt)
+                    self.assertTrue(close_evt.GetVeto())
+                    self.assertFalse(frame.IsShown())
+
                 frame._toggle_window_visibility()
                 self.assertTrue(frame.IsShown())
+
+                # When no tray is available (e.g. headless xvfb), close must NOT veto.
+                with mock.patch.object(frame._tray_icon, "is_available", return_value=False):
+                    no_tray_evt = wx.CloseEvent(wx.wxEVT_CLOSE_WINDOW)
+                    no_tray_evt.SetCanVeto(True)
+                    frame._on_close(no_tray_evt)
+                    self.assertFalse(no_tray_evt.GetVeto())
+                    self.assertTrue(frame.IsShown())
+
                 frame.tray_menu_item.Check(False)
                 frame._on_toggle_system_tray(None)
 
