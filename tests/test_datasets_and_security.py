@@ -28,7 +28,13 @@ from eg_lipi.emoji_data import (  # noqa: E402
     load_emoji_dataset,
     load_special_chars_dataset,
 )
-from eg_lipi.net import USER_AGENT, download_https_file, fetch_https_text, validate_https_url  # noqa: E402
+from eg_lipi.net import (  # noqa: E402
+    USER_AGENT,
+    _HttpsOnlyRedirectHandler,
+    download_https_file,
+    fetch_https_text,
+    validate_https_url,
+)
 from eg_lipi.paths import (  # noqa: E402
     enable_portable_mode,
     get_app_data_dir,
@@ -98,6 +104,8 @@ class TestPortabilityAndSecurity(unittest.TestCase):
         self.assertRegex(version_text, r"^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$")
         self.assertEqual(__version__, version_text)
         self.assertEqual(USER_AGENT, f"eg-lipi/{version_text}")
+        readme_text = (PROJECT_DIR / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"version-{version_text}-", readme_text)
 
         buf = io.StringIO()
         with redirect_stdout(buf):
@@ -205,6 +213,49 @@ class TestPortabilityAndSecurity(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     fetch_https_text("https://example.com/big.json", max_bytes=100)
 
+            # Malformed Content-Length header should not crash download.
+            bad_cl = _FakeHTTPResponse(b"ok")
+            bad_cl.headers = {"Content-Length": "not-a-number"}
+            dest_ok = Path(tmp) / "ok.bin"
+            with mock.patch("urllib.request.urlopen", return_value=bad_cl):
+                download_https_file("https://example.com/ok.bin", dest_ok, max_bytes=100)
+                self.assertEqual(dest_ok.read_bytes(), b"ok")
+
+        # Redirect handler must reject downgrade to HTTP or file://.
+        handler = _HttpsOnlyRedirectHandler()
+        import urllib.request
+
+        req = urllib.request.Request("https://example.com/start")
+        for bad_target in ("http://example.com/downgrade", "file:///etc/passwd"):
+            with self.assertRaises(ValueError):
+                handler.redirect_request(req, None, 302, "Found", {}, bad_target)
+
+    def test_zip_absolute_path_and_spoofed_size_bomb_protection(self) -> None:
+        from eg_lipi import translator_models
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            abs_zip = tmp_path / "abs.argosmodel"
+            with zipfile.ZipFile(abs_zip, "w") as zf:
+                zf.writestr("/etc/evil.txt", "nope")
+            with self.assertRaises(ValueError):
+                safe_extract_zip(abs_zip, tmp_path / "out_abs")
+
+            win_zip = tmp_path / "win.argosmodel"
+            with zipfile.ZipFile(win_zip, "w") as zf:
+                zf.writestr("C:\\Windows\\evil.txt", "nope")
+            with self.assertRaises(ValueError):
+                safe_extract_zip(win_zip, tmp_path / "out_win")
+
+            bomb_zip = tmp_path / "bomb.argosmodel"
+            with zipfile.ZipFile(bomb_zip, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr("payload.bin", b"A" * 5000)
+            out_bomb = tmp_path / "out_bomb"
+            with mock.patch.object(translator_models, "MAX_EXTRACTED_BYTES", 512):
+                with self.assertRaises(ValueError):
+                    safe_extract_zip(bomb_zip, out_bomb)
+            self.assertFalse((out_bomb / "payload.bin").exists())
+
     def test_symlink_and_lang_code_protection(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
@@ -247,10 +298,18 @@ class TestDatasetsAndPickerService(unittest.TestCase):
             self.assertEqual(len(svc.query_entries("emoji", "Animals & Nature")), 159)
             self.assertTrue(any(e.char == "∫" for e in svc.query_entries("symbol", "All", query="integral")))
 
-            store.add("😀")
-            store.add("∫")
+            store.add("😀", mode="emoji")
+            store.add("∫", mode="symbol")
             self.assertEqual([e.char for e in svc.query_entries("emoji", "Recent")], ["😀"])
             self.assertEqual([e.char for e in svc.query_entries("symbol", "Recent")], ["∫"])
+
+            # Filling emoji bucket must never evict symbol recents.
+            for ch in ("😄", "😁", "😆", "😅"):
+                store.add(ch, mode="emoji")
+            self.assertEqual([e.char for e in svc.query_entries("symbol", "Recent")], ["∫"])
+            reloaded = RecentStore(path=Path(tmp) / "recent.json", limit=3)
+            self.assertEqual(reloaded.items(mode="symbol"), ["∫"])
+            self.assertEqual(len(reloaded.items(mode="emoji")), 3)
 
     def test_filter_chars_and_recent_corrupt_json(self) -> None:
         _, categories, _ = load_emoji_dataset()

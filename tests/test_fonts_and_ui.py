@@ -135,11 +135,18 @@ class TestWxWindow(unittest.TestCase):
                 self.assertGreater(len(frame.picker_panel._rendered_entries), 0)
 
                 frame._set_mode("hindi")
+                pooled_ids = [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons]
                 frame.hindi_panel.input_ctrl.SetValue("pahaad")
                 self.assertEqual(frame.hindi_panel.get_output_text(), "पहाड़")
+                self.assertEqual(
+                    [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons],
+                    pooled_ids,
+                )
                 self.assertTrue(frame.hindi_panel.splitter.IsSplit())
                 frame.hindi_panel._insert_akshar("।")
                 self.assertIn("।", frame.hindi_panel.get_output_text())
+                frame.hindi_panel._update_output()
+                self.assertIn("Akshar", frame.hindi_panel.copied_lbl.GetLabel())
                 frame.set_font_size(20)
                 self.assertEqual(frame.hindi_panel._font_size, 20)
                 frame.hindi_panel._on_copy(None)
@@ -147,25 +154,54 @@ class TestWxWindow(unittest.TestCase):
 
                 frame._set_mode("translate")
                 self.assertTrue(frame.translator_panel.IsShown())
+                # Verify language selection survives refresh_state() across tab switches.
+                with mock.patch.object(
+                    frame.translator_panel.manager,
+                    "available_languages_map",
+                    return_value={"en": "English", "hi": "Hindi", "es": "Spanish"},
+                ):
+                    frame.translator_panel._sync_language_choices()
+                    frame.translator_panel.from_choice.SetSelection(2)
+                    frame.translator_panel.to_choice.SetSelection(1)
+                    frame.translator_panel._sync_language_choices()
+                    self.assertEqual(frame.translator_panel.from_choice.GetSelection(), 2)
+                    self.assertEqual(frame.translator_panel.to_choice.GetSelection(), 1)
                 frame.translator_panel.dst_ctrl.ChangeValue("नमस्ते")
                 frame.translator_panel._on_copy_output(None)
                 self.assertEqual(frame.translator_panel.copied_lbl.GetLabel(), "Copied ✓")
+
+                # Verify font dialog background callbacks tolerate destroyed dialog safely.
+                from eg_lipi.ui_wx.font_dialog import WxFontInstallerDialog
+
+                fdlg = WxFontInstallerDialog(frame, frame._font_status, lambda _s: None)
+                fdlg.Destroy()
+                with mock.patch("wx.MessageBox", side_effect=AssertionError("Unexpected modal dialog")):
+                    fdlg._update_progress("late update")
+                    fdlg._finish_task(None)
 
                 # Verify CLI flag handling directly on ui_wx entry point
                 from eg_lipi.ui_wx.main_window import main as wx_main
 
                 self.assertEqual(wx_main(["--version"]), 0)
 
-                # Verify rotating history & dialog
+                # Verify rotating history & dialog preserve original entry kind
                 self.assertEqual(history.count(), 3)
                 history.clear()
                 history.record("नमस्ते", kind="hindi")
                 history.record("😀", kind="emoji")
-                with WxHistoryDialog(frame, history, lambda _t, _k: None) as hdlg:
+                captured_kinds: list[tuple[str, str]] = []
+                with WxHistoryDialog(
+                    frame,
+                    history,
+                    lambda txt, kind: captured_kinds.append((txt, kind)),
+                ) as hdlg:
                     self.assertEqual(hdlg.listbox.GetCount(), 2)
                     hdlg.filter_ctrl.SetValue("नमस्ते")
                     hdlg._populate()
                     self.assertEqual(hdlg.listbox.GetCount(), 1)
+                    hdlg.listbox.SetSelection(0)
+                    hdlg._on_copy_selected(None)
+                    self.assertEqual(captured_kinds, [("नमस्ते", "hindi")])
                     hdlg._on_clear(None)
                     self.assertEqual(history.count(), 0)
                     self.assertEqual(hdlg.listbox.GetCount(), 0)

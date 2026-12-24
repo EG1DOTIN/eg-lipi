@@ -63,3 +63,19 @@ class TestHindiTransliteratorAndSuggestions(unittest.TestCase):
         self.assertEqual(transliterate_to_hindi("2026", convert_digits=True), "२०२६")
         self.assertEqual(transliterate_to_hindi("hello.", danda_period=False), "हेल्लो.")
         self.assertEqual(transliterate_to_hindi(""), "")
+
+    def test_uppercase_itrans_anusvara_and_mixed_script(self) -> None:
+        # ALL-CAPS and Title-Case should not trigger spurious ITRANS retroflex/anusvara codes.
+        self.assertEqual(transliterate_to_hindi("NAMASTE"), "नमस्ते")
+        self.assertEqual(transliterate_to_hindi("THAKUR"), "थकुर")
+        self.assertEqual(transliterate_to_hindi("Mera"), "मेरा")
+        self.assertEqual(suggest_hindi_words("NAMASTE", limit=6)[0], "नमस्ते")
+        self.assertFalse(any("ण" in s for s in suggest_hindi_words("NAMASTE", limit=6)))
+
+        # .n anusvara should work cleanly without triggering period-to-danda.
+        self.assertEqual(transliterate_to_hindi("a.n"), "अं")
+        self.assertEqual(transliterate_to_hindi("a.n hello."), "अं हेल्लो।")
+        self.assertEqual(extract_last_word("namaste a.n"), "a.n")
+
+        # Mixed Devanagari and English leaves existing Devanagari untouched.
+        self.assertEqual(transliterate_to_hindi("नमस्ते hello"), "नमस्ते हेल्लो")

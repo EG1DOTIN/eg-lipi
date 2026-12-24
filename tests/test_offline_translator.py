@@ -20,6 +20,7 @@ from eg_lipi.translator import (  # noqa: E402
     InstalledPackage,
     OfflineTranslatorManager,
     is_engine_available,
+    verification_sample_for_lang,
 )
 from eg_lipi.translator_models import (  # noqa: E402
     parse_package_index,
@@ -230,6 +231,78 @@ class TestOfflineTranslatorEdgeCases(unittest.TestCase):
             ):
                 with self.assertRaises(RuntimeError):
                     mgr.download_and_install(pkg)
+            # Fresh install rollback: failed pack must NOT remain installed.
+            self.assertEqual(mgr.list_installed_packages(), [])
+
+    def test_upgrade_rollback_uninstall_guard_and_lru_cache(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            mgr = OfflineTranslatorManager(data_dir=tmp_path / "mgr", max_loaded_models=2)
+            pkg = AvailablePackage(
+                "translate-en_hi", "en", "English", "hi", "Hindi", "1.1", "https://example.com/en_hi.argosmodel"
+            )
+            pack_bytes = _make_fake_argosmodel_bytes("en", "English", "hi", "Hindi")
+
+            with (
+                mock.patch("eg_lipi.translator.is_engine_available", return_value=True),
+                mock.patch("urllib.request.urlopen", return_value=_FakeHTTPResponse(pack_bytes)),
+                mock.patch.object(
+                    mgr,
+                    "_get_runner",
+                    return_value=(_FakeTranslator({"Hello": "नमस्ते"}), _FakeSentencePiece(), None),
+                ),
+            ):
+                installed = mgr.download_and_install(pkg)
+                self.assertEqual(len(mgr.list_installed_packages()), 1)
+
+            # Failed upgrade must restore the previous working package cleanly.
+            with (
+                mock.patch("eg_lipi.translator.is_engine_available", return_value=True),
+                mock.patch("urllib.request.urlopen", return_value=_FakeHTTPResponse(pack_bytes)),
+                mock.patch.object(
+                    mgr,
+                    "_get_runner",
+                    return_value=(_FakeTranslator({"Hello": "   "}), _FakeSentencePiece(), None),
+                ),
+            ):
+                with self.assertRaises(RuntimeError):
+                    mgr.download_and_install(pkg)
+
+            restored = mgr.list_installed_packages()
+            self.assertEqual(len(restored), 1)
+            self.assertEqual(restored[0].package_version, installed.package_version)
+            self.assertFalse((mgr.packages_dir / ".backup_en_hi").exists())
+
+            # Uninstall must reject paths outside packages_dir.
+            outside_dir = tmp_path / "outside"
+            outside_dir.mkdir()
+            evil_pkg = InstalledPackage("evil", "en", "English", "hi", "Hindi", "1.0", "", outside_dir)
+            with self.assertRaises(ValueError):
+                mgr.uninstall_package(evil_pkg)
+            self.assertTrue(outside_dir.exists())
+
+            # Verify language-aware smoke-test phrases.
+            self.assertEqual(verification_sample_for_lang("en"), "Hello")
+            self.assertEqual(verification_sample_for_lang("hi"), "नमस्ते")
+            self.assertEqual(verification_sample_for_lang("fr-FR"), "Bonjour")
+            self.assertEqual(verification_sample_for_lang("xx"), "Hello")
+
+            # Verify LRU eviction cap (max_loaded_models=2) and unload_models().
+            fake_ct2 = mock.Mock()
+            fake_ct2.Translator.side_effect = lambda *_a, **_kw: object()
+            fake_spm = mock.Mock()
+            fake_spm.SentencePieceProcessor.side_effect = lambda **_kw: object()
+            p1 = InstalledPackage("p1", "en", "English", "hi", "Hindi", "1.0", "", mgr.packages_dir / "a")
+            p2 = InstalledPackage("p2", "en", "English", "es", "Spanish", "1.0", "", mgr.packages_dir / "b")
+            p3 = InstalledPackage("p3", "en", "English", "fr", "French", "1.0", "", mgr.packages_dir / "c")
+            with mock.patch.dict(sys.modules, {"ctranslate2": fake_ct2, "sentencepiece": fake_spm}):
+                mgr._get_runner(p1)
+                mgr._get_runner(p2)
+                mgr._get_runner(p1)  # touch p1 so p2 is LRU
+                mgr._get_runner(p3)  # evicts p2
+                self.assertEqual(list(mgr._loaded_models.keys()), [p1.package_dir, p3.package_dir])
+                mgr.unload_models()
+                self.assertEqual(len(mgr._loaded_models), 0)
 
     @unittest.skipUnless(is_engine_available(), "ctranslate2/sentencepiece not installed")
     def test_real_engine_imports(self) -> None:
