@@ -98,3 +98,28 @@ class TestHindiTransliteratorAndSuggestions(unittest.TestCase):
         self.assertIn("डॉग", suggest_hindi_words("dog", limit=6))
         self.assertIn("टॉप", suggest_hindi_words("top", limit=6))
         self.assertIn("ठकुर", suggest_hindi_words("thakur", limit=6))
+
+    def test_nasal_ng_ny_compound_suffixes_and_places(self) -> None:
+        from eg_lipi.transliterator import _phonetic_word
+
+        # Engine-level fixes (bypassing dictionary) for ng/ny and compound suffixes.
+        self.assertEqual(_phonetic_word("dungarpur"), "दुंगरपुर")
+        self.assertEqual(_phonetic_word("mungarpur"), "मुंगरपुर")
+        self.assertEqual(_phonetic_word("bharatpur"), "भरतपुर")
+        self.assertEqual(_phonetic_word("shivgarh"), "शिवगढ़")
+        self.assertEqual(_phonetic_word("ganga"), "गंगा")
+        self.assertEqual(_phonetic_word("mangal"), "मंगल")
+        self.assertEqual(_phonetic_word("kanya"), "कन्या")
+        self.assertEqual(_phonetic_word("rampur"), "रमपुर")
+        self.assertEqual(_phonetic_word("kanpur"), "कनपुर")
+
+        # Full output + suggestions for places and nasal words.
+        self.assertEqual(transliterate_to_hindi("dungarpur"), "डूंगरपुर")
+        sugs = suggest_hindi_words("dungarpur", limit=6)
+        self.assertEqual(sugs[0], "डूंगरपुर")
+        self.assertIn("डुंगरपुर", sugs)
+        self.assertFalse(any("ङ" in s or "ण" in s or "्" in s for s in sugs))
+        self.assertIn("डूंगर", suggest_hindi_words("dungar", limit=6))
+        self.assertEqual(transliterate_to_hindi("jaipur"), "जयपुर")
+        self.assertEqual(transliterate_to_hindi("jodhpur"), "जोधपुर")
+        self.assertEqual(transliterate_to_hindi("mumbai"), "मुंबई")

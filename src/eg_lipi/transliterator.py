@@ -6,6 +6,7 @@ import re
 
 from eg_lipi.hindi_lexicon import COMMON_WORDS, CONSONANTS, HINDI_AKSHAR_BOARD, VOWELS
 from eg_lipi.hindi_loanwords import LOAN_WORDS
+from eg_lipi.hindi_places import PLACES_AND_WORDS
 
 HALANT = "्"
 ANUSVARA = "ं"
@@ -13,10 +14,34 @@ CHANDRABINDU = "ँ"
 VISARGA = "ः"
 DEVANAGARI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९")
 
-_COMBINED_LEXICON: dict[str, str] = {**LOAN_WORDS, **COMMON_WORDS}
-_CONSONANT_KEYS = sorted(CONSONANTS.keys(), key=len, reverse=True)
+# Do not greedily collapse `ng`->`ङ` or `ny`->`ञ`: in everyday Romanized Hindi
+# they almost always represent `ंग` (e.g. `ganga`, `dungarpur`) and `न्य` (`kanya`).
+_COMBINED_LEXICON: dict[str, str] = {**PLACES_AND_WORDS, **LOAN_WORDS, **COMMON_WORDS}
+_CONSONANT_KEYS = sorted(
+    (k for k in CONSONANTS if k not in ("ng", "ny")),
+    key=len,
+    reverse=True,
+)
 _VOWEL_KEYS = sorted(VOWELS.keys(), key=len, reverse=True)
 _LEXICON_ITEMS: tuple[tuple[str, str], ...] = tuple(_COMBINED_LEXICON.items())
+
+# Common Hindi compound suffixes where the preceding syllable retains its inherent schwa.
+_COMPOUND_SUFFIXES: tuple[tuple[str, str], ...] = (
+    ("nagar", "नगर"),
+    ("garh", "गढ़"),
+    ("ganj", "गंज"),
+    ("dham", "धाम"),
+    ("wada", "वाड़ा"),
+    ("wadi", "वाड़ी"),
+    ("wala", "वाला"),
+    ("wali", "वाली"),
+    ("wale", "वाले"),
+    ("poor", "पूर"),
+    ("pur", "पुर"),
+    ("kot", "कोट"),
+    ("marg", "मार्ग"),
+    ("path", "पथ"),
+)
 
 _VARIANT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("d", ("D", "R", "d")),
@@ -24,12 +49,13 @@ _VARIANT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("t", ("T", "t")),
     ("th", ("Th", "th")),
     ("c", ("k", "s", "ch")),
-    ("s", ("sh", "S", "s")),
-    ("n", ("N", "n")),
-    ("i", ("ee", "i")),
     ("u", ("oo", "u")),
+    ("i", ("ee", "i")),
+    ("ai", ("ay", "aee")),
     ("o", ("au", "o")),
     ("a", ("aa", "a")),
+    ("n", ("N", "n")),
+    ("s", ("sh", "S", "s")),
     ("f", ("ph", "f")),
     ("w", ("v", "w")),
 )
@@ -53,6 +79,23 @@ def _match_prefix(text: str, pos: int, keys: list[str]) -> str | None:
 
 def _phonetic_word(word: str) -> str:
     """Rule-based phonetic Roman-to-Devanagari conversion without dictionary lookup."""
+    if not word:
+        return ""
+
+    # Preserve inherent schwa and avoid anusvara fusion before common Hindi compound suffixes
+    # (e.g. `dungarpur` -> `दुंगर` + `पुर`, `rampur` -> `राम` + `पुर`, `ramgarh` -> `राम` + `गढ़`).
+    lower = word.lower()
+    for suffix, dev_suffix in _COMPOUND_SUFFIXES:
+        if len(lower) >= len(suffix) + 2 and lower.endswith(suffix):
+            prefix = word[: -len(suffix)]
+            if prefix:
+                return _phonetic_word_core(prefix) + dev_suffix
+
+    return _phonetic_word_core(word)
+
+
+def _phonetic_word_core(word: str) -> str:
+    """Core single-token phonetic Roman-to-Devanagari converter."""
     if not word:
         return ""
 
@@ -201,6 +244,11 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
         push(retro_dev)
         if "ो" in retro_dev:
             push(retro_dev.replace("ो", "ॉ", 1))
+        # Also offer long-u / long-i pairing on retroflex words (e.g. "dungar" -> "डूंगर").
+        if "u" in retro:
+            push(_phonetic_word(retro.replace("u", "oo", 1)))
+        if "i" in retro:
+            push(_phonetic_word(retro.replace("i", "ee", 1)))
 
     # Chandra-o loanword variant for the raw phonetic form (e.g. "ो" -> "ॉ").
     if "ो" in base:
@@ -213,9 +261,15 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
         if not positions:
             continue
         for rep in replacements:
-            # Never offer ड़, ढ़, or ण at the very start of a word.
-            if rep in ("R", "Rh", "N"):
+            # Never offer ड़, ढ़, or ण at the very start of a word; avoid `ण` before consonants.
+            if rep in ("R", "Rh"):
                 valid_positions = [p for p in positions if p > 0]
+            elif rep == "N":
+                valid_positions = [
+                    p
+                    for p in positions
+                    if p > 0 and (p + 1 == len(lower) or lower[p + 1] in "aeiou")
+                ]
             else:
                 valid_positions = positions
             for idx in reversed(valid_positions):
