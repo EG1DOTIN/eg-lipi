@@ -11,7 +11,7 @@ import wx
 from eg_lipi.settings import clamp_font_size
 from eg_lipi.translator import OfflineTranslatorManager, is_engine_available
 from eg_lipi.ui_wx.pack_manager_panel import WxLanguagePackManagerPanel
-from eg_lipi.ui_wx.styles import PRESERVE_THEME_NAME
+from eg_lipi.ui_wx.styles import PRESERVE_THEME_NAME, ToastController
 
 
 class WxOfflineTranslatorPanel(wx.Panel):
@@ -28,9 +28,6 @@ class WxOfflineTranslatorPanel(wx.Panel):
         self.manager = manager or OfflineTranslatorManager()
         self._lang_codes: list[str] = []
         self._translating = False
-
-        self._toast_timer = wx.Timer(self)
-        self.Bind(wx.EVT_TIMER, lambda _e: self.copied_lbl.SetLabel(""), self._toast_timer)
 
         root = wx.BoxSizer(wx.VERTICAL)
 
@@ -72,16 +69,22 @@ class WxOfflineTranslatorPanel(wx.Panel):
 
         self.copied_lbl = wx.StaticText(self, label="", name=PRESERVE_THEME_NAME)
         self.copied_lbl.SetForegroundColour(wx.Colour(74, 222, 128))
+        self._toast = ToastController(self, self.copied_lbl)
         top_bar.Add(self.copied_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
 
         self.copy_btn = wx.Button(self, label="Copy Output")
         self.copy_btn.Bind(wx.EVT_BUTTON, self._on_copy_output)
-        top_bar.Add(self.copy_btn, 0)
+        top_bar.Add(self.copy_btn, 0, wx.RIGHT, 6)
+
+        clear_btn = wx.Button(self, label="Clear")
+        clear_btn.Bind(wx.EVT_BUTTON, self._on_clear)
+        top_bar.Add(clear_btn, 0)
         root.Add(top_bar, 0, wx.EXPAND | wx.ALL, 10)
 
         text_row = wx.BoxSizer(wx.HORIZONTAL)
-        src_box = wx.StaticBoxSizer(wx.VERTICAL, self, "Source Text")
+        src_box = wx.StaticBoxSizer(wx.VERTICAL, self, "Source Text (Ctrl+Enter to translate)")
         self.src_ctrl = wx.TextCtrl(self, style=wx.TE_MULTILINE)
+        self.src_ctrl.Bind(wx.EVT_KEY_DOWN, self._on_src_key_down)
         src_box.Add(self.src_ctrl, 1, wx.EXPAND | wx.ALL, 4)
         text_row.Add(src_box, 1, wx.EXPAND | wx.RIGHT, 8)
 
@@ -163,13 +166,30 @@ class WxOfflineTranslatorPanel(wx.Panel):
         self.route_lbl.SetLabel(f"Offline ready ({route_str})")
         self.translate_btn.Enable(not self._translating and is_engine_available())
 
+    def _on_src_key_down(self, event: wx.KeyEvent) -> None:
+        if event.ControlDown() and event.GetKeyCode() in (wx.WXK_RETURN, wx.WXK_NUMPAD_ENTER):
+            if self.translate_btn.IsEnabled():
+                self._on_translate(None)
+            return
+        event.Skip()
+
     def _on_swap(self, _event) -> None:
         fi = self.from_choice.GetSelection()
         ti = self.to_choice.GetSelection()
         if fi >= 0 and ti >= 0:
             self.from_choice.SetSelection(ti)
             self.to_choice.SetSelection(fi)
+            dst_text = self.dst_ctrl.GetValue()
+            if dst_text.strip():
+                self.src_ctrl.ChangeValue(dst_text)
+                self.dst_ctrl.ChangeValue("")
             self._update_route_status()
+
+    def _on_clear(self, _event) -> None:
+        self._toast.clear()
+        self.src_ctrl.ChangeValue("")
+        self.dst_ctrl.ChangeValue("")
+        self._update_route_status()
 
     def _on_translate(self, _event) -> None:
         if self._translating:
@@ -217,9 +237,8 @@ class WxOfflineTranslatorPanel(wx.Panel):
         text = self.dst_ctrl.GetValue()
         if text:
             self._copy_cb(text)
-            self.copied_lbl.SetLabel("Copied ✓")
-            self._toast_timer.StartOnce(1800)
+            self._toast.show("Copied ✓")
             self.Layout()
 
     def cleanup(self) -> None:
-        self._toast_timer.Stop()
+        self._toast.stop()

@@ -15,6 +15,7 @@ from eg_lipi.translator import (
     InstalledPackage,
     OfflineTranslatorManager,
     is_engine_available,
+    verification_sample_for_lang,
 )
 
 
@@ -232,12 +233,14 @@ class WxLanguagePackManagerPanel(wx.Panel):
             return
         pkg = self._installed[idx]
 
+        sample_in = verification_sample_for_lang(pkg.from_code)
+
         def done(sample, error):
             if error:
                 wx.MessageBox(error, "Offline verification failed", wx.OK | wx.ICON_ERROR, self)
                 return
             wx.MessageBox(
-                f"Offline test ('Hello') → {sample}",
+                f"Offline test ('{sample_in}') → {sample}",
                 f"Verified: {pkg.label}",
                 wx.OK | wx.ICON_INFORMATION,
                 self,

@@ -13,7 +13,7 @@ from eg_lipi.transliterator import (
     suggest_hindi_words,
     transliterate_to_hindi,
 )
-from eg_lipi.ui_wx.styles import PRESERVE_THEME_NAME
+from eg_lipi.ui_wx.styles import PRESERVE_THEME_NAME, ToastController
 
 
 class WxHindiTypingPanel(wx.Panel):
@@ -28,9 +28,7 @@ class WxHindiTypingPanel(wx.Panel):
         self._current_token = ""
         self._current_candidates: list[str] = []
         self._font_size = DEFAULT_FONT_SIZE
-
-        self._toast_timer = wx.Timer(self)
-        self.Bind(wx.EVT_TIMER, lambda _e: self.copied_lbl.SetLabel(""), self._toast_timer)
+        self._output_edited_manually = False
 
         root = wx.BoxSizer(wx.VERTICAL)
 
@@ -54,6 +52,7 @@ class WxHindiTypingPanel(wx.Panel):
 
         self.copied_lbl = wx.StaticText(self, label="", name=PRESERVE_THEME_NAME)
         self.copied_lbl.SetForegroundColour(wx.Colour(74, 222, 128))
+        self._toast = ToastController(self, self.copied_lbl)
         ctrl.Add(self.copied_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 8)
 
         self.copy_btn = wx.Button(self, label="Copy Hindi")
@@ -146,6 +145,9 @@ class WxHindiTypingPanel(wx.Panel):
         self._refresh_suggestions("")
 
     def _update_output(self) -> None:
+        if self._output_edited_manually:
+            self._output_edited_manually = False
+            self._toast.show("Akshar edit replaced", duration_ms=2200)
         raw = self.input_ctrl.GetValue()
         converted = transliterate_to_hindi(
             raw,
@@ -204,6 +206,7 @@ class WxHindiTypingPanel(wx.Panel):
         cur = self.output_ctrl.GetValue()
         self.output_ctrl.ChangeValue(cur[:pos] + char + cur[pos:])
         self.output_ctrl.SetInsertionPoint(pos + len(char))
+        self._output_edited_manually = True
         self.output_ctrl.SetFocus()
 
     def _on_toggle_board(self, _event) -> None:
@@ -237,16 +240,16 @@ class WxHindiTypingPanel(wx.Panel):
         out = self.get_output_text()
         if out:
             self._copy_cb(out)
-            self.copied_lbl.SetLabel("Copied ✓")
-            self._toast_timer.StartOnce(1800)
+            self._toast.show("Copied ✓")
             self.Layout()
 
     def _on_clear(self, _event) -> None:
         self._word_overrides.clear()
-        self.copied_lbl.SetLabel("")
+        self._output_edited_manually = False
+        self._toast.clear()
         self.input_ctrl.SetValue("")
         self.output_ctrl.ChangeValue("")
         self._refresh_suggestions("")
 
     def cleanup(self) -> None:
-        self._toast_timer.Stop()
+        self._toast.stop()

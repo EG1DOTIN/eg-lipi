@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import json
+import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from eg_lipi.history_store import DEFAULT_HISTORY_LIMIT_MB, normalize_history_limit_mb
 from eg_lipi.paths import get_app_data_dir
+
+_LOGGER = logging.getLogger(__name__)
 
 MIN_FONT_SIZE = 10
 MAX_FONT_SIZE = 28
@@ -108,7 +111,8 @@ class SettingsStore:
                 encoding="utf-8",
             )
             tmp.replace(target)
-        except OSError:
+        except OSError as exc:
+            _LOGGER.warning("Failed to save settings at %s: %s", target, exc)
             tmp.unlink(missing_ok=True)
         return self._settings
 

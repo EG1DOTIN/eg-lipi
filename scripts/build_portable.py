@@ -169,6 +169,7 @@ def run_pyinstaller(*, lite: bool = False) -> Path:
         app_bundle = DIST_DIR / "eg-lipi.app"
         if not app_bundle.is_dir():
             raise FileNotFoundError(f"Expected macOS .app bundle at {app_bundle}")
+        _prune_bloat(app_bundle / "Contents" / "Frameworks")
         subprocess.run(
             ["codesign", "--force", "--deep", "--sign", "-", str(app_bundle)],
             check=True,
@@ -183,8 +184,8 @@ def run_pyinstaller(*, lite: bool = False) -> Path:
 
 
 def _prune_bloat(app_dir: Path) -> None:
-    """Remove unused icon themes, locales, and bundled test suites from _internal."""
-    internal = app_dir / "_internal"
+    """Remove unused icon themes, locales, and bundled test suites from _internal/Frameworks."""
+    internal = app_dir / "_internal" if (app_dir / "_internal").is_dir() else app_dir
     if not internal.is_dir():
         return
 

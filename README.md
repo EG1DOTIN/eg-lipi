@@ -1,6 +1,6 @@
 # <img src="assets/icons/eg-lipi.png" alt="eg-lipi" width="40" align="absmiddle" /> eg-lipi
 
-[![Version](https://img.shields.io/badge/version-1.1.0-2563eb.svg)](./VERSION)
+[![Version](https://img.shields.io/badge/version-1.1.1-2563eb.svg)](./VERSION)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-16a34a.svg)](./LICENSE)
 [![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-475569.svg)](#-quick-start)
 [![Offline Core](https://img.shields.io/badge/offline-100%25%20local%20core-0f766e.svg)](./docs/security-and-privacy.md)

@@ -48,6 +48,31 @@ def is_engine_available() -> bool:
 
 
 DEFAULT_MAX_LOADED_MODELS = 2
+_VERIFY_SAMPLES: dict[str, str] = {
+    "en": "Hello",
+    "hi": "नमस्ते",
+    "es": "Hola",
+    "fr": "Bonjour",
+    "de": "Hallo",
+    "pt": "Olá",
+    "it": "Ciao",
+    "ru": "Привет",
+    "zh": "你好",
+    "ja": "こんにちは",
+    "ko": "안녕하세요",
+    "ar": "مرحبا",
+    "bn": "নমস্কার",
+    "ta": "வணக்கம்",
+    "te": "నమస్కారం",
+    "mr": "नमस्कार",
+    "ur": "سلام",
+}
+
+
+def verification_sample_for_lang(lang_code: str) -> str:
+    """Return a short, source-language-appropriate phrase for offline smoke testing."""
+    base = lang_code.split("-")[0].split("_")[0].lower()
+    return _VERIFY_SAMPLES.get(base, "Hello")
 
 
 class OfflineTranslatorManager:
@@ -281,7 +306,8 @@ class OfflineTranslatorManager:
 
     def verify_package(self, pkg: InstalledPackage) -> str:
         """Run an offline smoke translation on a downloaded package to verify integrity."""
-        sample_out = self._translate_with_package(pkg, "Hello")
+        sample_in = verification_sample_for_lang(pkg.from_code)
+        sample_out = self._translate_with_package(pkg, sample_in)
         if not isinstance(sample_out, str) or not sample_out.strip():
             raise RuntimeError(
                 f"Verification failed: {pkg.label} produced empty output for sample input."

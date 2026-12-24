@@ -11,7 +11,7 @@ import wx
 from eg_lipi.emoji_data import CharEntry, format_codepoints
 from eg_lipi.picker_service import PickerService
 from eg_lipi.settings import DEFAULT_FONT_SIZE, clamp_font_size
-from eg_lipi.ui_wx.styles import DARK_BG, DARK_FG, PRESERVE_THEME_NAME
+from eg_lipi.ui_wx.styles import DARK_BG, DARK_FG, PRESERVE_THEME_NAME, ToastController
 
 _HOVER_BG = wx.Colour(30, 58, 138)
 _SELECT_BG = wx.Colour(29, 78, 216)
@@ -281,9 +281,6 @@ class WxPickerPanel(wx.Panel):
         self._category_buttons: dict[str, wx.ToggleButton] = {}
         self._font_size = DEFAULT_FONT_SIZE
 
-        self._toast_timer = wx.Timer(self)
-        self.Bind(wx.EVT_TIMER, lambda _e: self.copied_lbl.SetLabel(""), self._toast_timer)
-
         sizer = wx.BoxSizer(wx.VERTICAL)
 
         self.cat_scroll = wx.ScrolledWindow(self)
@@ -324,6 +321,7 @@ class WxPickerPanel(wx.Panel):
 
         self.copied_lbl = wx.StaticText(self, label="", name=PRESERVE_THEME_NAME)
         self.copied_lbl.SetForegroundColour(wx.Colour(74, 222, 128))
+        self._toast = ToastController(self, self.copied_lbl)
         bottom.Add(self.copied_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, 10)
 
         self.autocopy_check = wx.CheckBox(self, label="Auto-copy")
@@ -417,8 +415,7 @@ class WxPickerPanel(wx.Panel):
         if self._selected_entry is None:
             return
         self._copy_cb(self._selected_entry.char, True)
-        self.copied_lbl.SetLabel(f"Copied {self._selected_entry.char}")
-        self._toast_timer.StartOnce(1800)
+        self._toast.show(f"Copied {self._selected_entry.char}")
 
     def cleanup(self) -> None:
-        self._toast_timer.Stop()
+        self._toast.stop()

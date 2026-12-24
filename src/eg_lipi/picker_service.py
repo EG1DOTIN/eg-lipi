@@ -64,7 +64,7 @@ class PickerService:
 
         if category == "Recent":
             lookup = self.lookup_for_mode(mode)
-            return [lookup[ch] for ch in self.recent.items() if ch in lookup]
+            return [lookup[ch] for ch in self.recent.items(mode=mode) if ch in lookup]
 
         if category == "All":
             return filter_indexed_chars(all_idx, include_skin_tones=skin_flag)

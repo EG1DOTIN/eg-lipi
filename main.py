@@ -13,7 +13,6 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parent
 SRC_DIR = PROJECT_ROOT / "src"
 VENV_DIR = PROJECT_ROOT / ".venv"
-SYSTEM_DIST_PACKAGES = Path("/usr/lib/python3/dist-packages")
 
 
 def _attach_local_venv() -> None:

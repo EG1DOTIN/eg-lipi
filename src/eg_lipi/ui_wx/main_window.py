@@ -391,7 +391,7 @@ class WxEmojiPickerFrame(wx.Frame):
             finally:
                 wx.TheClipboard.Close()
         if record_recent:
-            self.service.recent.add(text)
+            self.service.recent.add(text, mode=kind or self._active_mode)
         self.history_store.record(text, kind=kind or self._active_mode)
 
     def _on_toggle_system_tray(self, _event) -> None:
