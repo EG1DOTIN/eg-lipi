@@ -136,7 +136,18 @@ class TestWxWindow(unittest.TestCase):
 
                 frame._set_mode("hindi")
                 pooled_ids = [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons]
+                self.assertEqual(len(pooled_ids), 8)
+                self.assertEqual(frame.hindi_panel.board_notebook.GetPageCount(), 5)
+                frame.hindi_panel.input_ctrl.SetValue("main doctor hoon")
+                frame.hindi_panel.input_ctrl.SetInsertionPoint(8)
+                frame.hindi_panel._refresh_suggestions(frame.hindi_panel._active_caret_word())
+                self.assertEqual(frame.hindi_panel._current_token, "doctor")
+                self.assertIn("doctor", frame.hindi_panel._sug_box.GetStaticBox().GetLabel())
+                self.assertEqual(frame.hindi_panel._current_candidates[0], "डॉक्टर")
+
                 frame.hindi_panel.input_ctrl.SetValue("pahaad")
+                frame.hindi_panel.input_ctrl.SetInsertionPoint(len("pahaad"))
+                frame.hindi_panel._update_output()
                 self.assertEqual(frame.hindi_panel.get_output_text(), "पहाड़")
                 self.assertEqual(
                     [btn.GetId() for btn in frame.hindi_panel._suggestion_buttons],

@@ -14,6 +14,7 @@ from eg_lipi.transliterator import (  # noqa: E402
     HINDI_AKSHAR_BOARD,
     _phonetic_word,
     extract_last_word,
+    extract_word_at_caret,
     suggest_hindi_words,
     transliterate_to_hindi,
     transliterate_word_to_hindi,
@@ -428,6 +429,34 @@ class TestHindiSuggestionsAndBoard(unittest.TestCase):
         all_chars = {ch for _g, chars in HINDI_AKSHAR_BOARD for ch in chars}
         for required in ("अ", "आ", "ा", "ि", "ी", "ु", "ू", "ं", "ँ", "ः", "्", "क", "ड़", "ढ़", "।", "₹"):
             self.assertIn(required, all_chars)
+
+    def test_extract_word_at_caret_and_typing_guide(self) -> None:
+        from eg_lipi.hindi_guide import (
+            AKSHAR_TYPING_HINTS,
+            HINDI_TYPING_GUIDE,
+            format_typing_guide_text,
+        )
+
+        sentence = "main doctor hoon"
+        self.assertEqual(extract_word_at_caret(sentence, 0), "")
+        self.assertEqual(extract_word_at_caret(sentence, 2), "main")
+        self.assertEqual(extract_word_at_caret(sentence, 4), "main")
+        self.assertEqual(extract_word_at_caret(sentence, 5), "doctor")
+        self.assertEqual(extract_word_at_caret("main  doctor", 5), "")
+        self.assertEqual(extract_word_at_caret(sentence, 8), "doctor")
+        self.assertEqual(extract_word_at_caret(sentence, 11), "doctor")
+        self.assertEqual(extract_word_at_caret(sentence, len(sentence)), "hoon")
+        self.assertEqual(extract_word_at_caret("a.n b", 3), "a.n")
+        self.assertEqual(extract_word_at_caret("a.n b", 1), "a.n")
+        self.assertEqual(extract_word_at_caret("", 0), "")
+
+        self.assertGreaterEqual(len(HINDI_TYPING_GUIDE), 4)
+        guide_txt = format_typing_guide_text()
+        self.assertIn("Alt+1 .. Alt+8", guide_txt)
+        self.assertIn("doctor → डॉक्टर", guide_txt)
+        self.assertIn("a.n", guide_txt)
+        self.assertIn("ड़", AKSHAR_TYPING_HINTS)
+        self.assertIn("क्ष", AKSHAR_TYPING_HINTS)
 
     def test_transliterator_performance_sanity(self) -> None:
         sentence = "namaste bharat! mera naam rahul hai aur main dungarpur se doctor hoon. "

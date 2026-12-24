@@ -303,6 +303,45 @@ def extract_last_word(text: str) -> str:
     return m.group(1) if m else ""
 
 
+def extract_word_at_caret(text: str, pos: int | None = None) -> str:
+    """Return the Roman token touching `pos` (caret), or the trailing token when omitted."""
+    if not text:
+        return ""
+    if pos is None or pos >= len(text):
+        return extract_last_word(text)
+    if pos <= 0:
+        return ""
+
+    # Expand left and right across ASCII letters, `^`, and `.n` anusvara markers.
+    def _is_word_char(idx: int) -> bool:
+        ch = text[idx]
+        return (ch.isascii() and ch.isalpha()) or ch == "^"
+
+    start = pos
+    while start > 0:
+        if _is_word_char(start - 1):
+            start -= 1
+            if start >= 2 and text[start - 1 : start + 1] == ".n" and _is_word_char(start - 2):
+                start -= 2
+        elif start >= 3 and text[start - 2 : start] == ".n" and _is_word_char(start - 3):
+            start -= 2
+        else:
+            break
+
+    end = pos
+    n = len(text)
+    while end < n:
+        if _is_word_char(end):
+            end += 1
+        elif end + 1 < n and text[end : end + 2] == ".n" and end > start:
+            end += 2
+        else:
+            break
+
+    token = text[start:end]
+    return token if re.fullmatch(r"[A-Za-z^]+(?:\.n[A-Za-z^]*)*", token) else ""
+
+
 def transliterate_to_hindi(
     text: str,
     convert_digits: bool = False,
@@ -351,6 +390,7 @@ def transliterate_to_hindi(
 __all__ = [
     "HINDI_AKSHAR_BOARD",
     "extract_last_word",
+    "extract_word_at_caret",
     "suggest_hindi_words",
     "transliterate_to_hindi",
     "transliterate_word_to_hindi",
