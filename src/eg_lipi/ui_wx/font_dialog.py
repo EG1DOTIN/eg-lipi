@@ -26,7 +26,12 @@ class WxFontInstallerDialog(wx.Dialog):
         font_status: FontStatus,
         on_status_changed,
     ) -> None:
-        super().__init__(parent, title="Emoji Font Setup", size=(680, 440))
+        super().__init__(
+            parent,
+            title="Emoji Font Setup",
+            size=(720, 480),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.MAXIMIZE_BOX,
+        )
         self.SetMinSize((620, 400))
         self._font_status = font_status
         self._on_status_changed = on_status_changed

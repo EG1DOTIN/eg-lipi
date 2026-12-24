@@ -19,7 +19,13 @@ class WxHistoryDialog(wx.Dialog):
         store: RotatingHistoryStore,
         copy_cb: Callable[[str, str], None],
     ) -> None:
-        super().__init__(parent, title="Rotating Copy History", size=(640, 440))
+        super().__init__(
+            parent,
+            title="Rotating Copy History",
+            size=(700, 480),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.MAXIMIZE_BOX,
+        )
+        self.SetMinSize((520, 360))
         self.store = store
         self._copy_cb = copy_cb
         self._visible_entries: list[HistoryEntry] = []

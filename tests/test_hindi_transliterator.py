@@ -564,6 +564,23 @@ class TestHindiSuggestionsAndBoard(unittest.TestCase):
         # Hindi place compounds must not get spurious `ै` from English cluster rules.
         self.assertFalse(any("ै" in s for s in suggest_hindi_words("dungarpur", limit=8)))
 
+    def test_sh_to_retroflex_ss_suggestions(self) -> None:
+        # `sh` should always offer retroflex `ष` logically (no hardcoding required).
+        for rom, expected_ss in (
+            ("upanishad", "उपनिषद"),
+            ("parishad", "परिषद"),
+            ("purush", "पुरुष"),
+            ("poshan", "पोषण"),
+            ("manushya", "मनुष्य"),
+            ("bhavishya", "भविष्य"),
+            ("vishesh", "विशेष"),
+            ("jyotish", "ज्योतिष"),
+        ):
+            with self.subTest(sh_word=rom):
+                sugs = suggest_hindi_words(rom, limit=8)
+                self.assertIn(expected_ss, sugs, f"Expected {expected_ss!r} in {sugs!r}")
+        self.assertIn("उपनिषद", suggest_hindi_words("upanishad", limit=4))
+
     def test_general_indian_english_g2p_unseen_words(self) -> None:
         from eg_lipi.hindi_english_words import HINGLISH_WORDS
         from eg_lipi.hindi_lexicon import COMMON_WORDS

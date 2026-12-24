@@ -8,7 +8,7 @@ import wx
 
 from eg_lipi.hindi_guide import (
     AKSHAR_TYPING_HINTS,
-    format_typing_guide_text,
+    HINDI_TYPING_GUIDE,
 )
 from eg_lipi.settings import DEFAULT_FONT_SIZE, clamp_font_size
 from eg_lipi.transliterator import (
@@ -144,16 +144,7 @@ class WxHindiTypingPanel(wx.Panel):
             self.board_notebook.AddPage(page, group_name.replace("&", "&&"))
 
         # Add built-in Roman-to-Hindi quick typing guide right inside the Akshar Board.
-        guide_page = wx.ScrolledWindow(self.board_notebook)
-        guide_page.SetScrollRate(0, 12)
-        guide_sizer = wx.BoxSizer(wx.VERTICAL)
-        guide_lbl = wx.StaticText(guide_page, label=format_typing_guide_text())
-        guide_font = wx.Font(
-            wx.FontInfo(10).Family(wx.FONTFAMILY_TELETYPE)
-        )
-        guide_lbl.SetFont(guide_font)
-        guide_sizer.Add(guide_lbl, 0, wx.ALL, 8)
-        guide_page.SetSizer(guide_sizer)
+        guide_page = self._build_guide_scroller(self.board_notebook, font_size=10)
         self.board_notebook.AddPage(guide_page, "Typing Guide (?)")
 
         self.board_notebook.SetMinSize((-1, 100))
@@ -238,26 +229,64 @@ class WxHindiTypingPanel(wx.Panel):
                     return
         event.Skip()
 
+    def _build_guide_scroller(self, parent: wx.Window, *, font_size: int = 11) -> wx.ScrolledWindow:
+        """Build a clean, aligned two-column Roman-to-Hindi guide with crisp native Hindi glyphs."""
+        scroller = wx.ScrolledWindow(parent, style=wx.VSCROLL | wx.HSCROLL)
+        scroller.SetScrollRate(0, 16)
+        outer = wx.BoxSizer(wx.VERTICAL)
+
+        hdr_font = self.GetFont()
+        hdr_font.SetPointSize(font_size + 1)
+        hdr_font.SetWeight(wx.FONTWEIGHT_BOLD)
+        body_font = self.GetFont()
+        body_font.SetPointSize(font_size)
+        key_font = self.GetFont()
+        key_font.SetPointSize(font_size)
+        key_font.SetWeight(wx.FONTWEIGHT_BOLD)
+
+        for section_title, items in HINDI_TYPING_GUIDE:
+            hdr = wx.StaticText(scroller, label=section_title)
+            hdr.SetFont(hdr_font)
+            outer.Add(hdr, 0, wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+            grid = wx.FlexGridSizer(cols=2, vgap=5, hgap=24)
+            grid.AddGrowableCol(1, 1)
+            for key, example in items:
+                k_lbl = wx.StaticText(scroller, label=f"• {key}")
+                k_lbl.SetFont(key_font)
+                e_lbl = wx.StaticText(scroller, label=example)
+                e_lbl.SetFont(body_font)
+                grid.Add(k_lbl, 0, wx.ALIGN_CENTER_VERTICAL)
+                grid.Add(e_lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.EXPAND)
+            outer.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 14)
+
+            outer.Add(wx.StaticLine(scroller), 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, 10)
+
+        scroller.SetSizer(outer)
+        scroller.FitInside()
+        return scroller
+
     def _on_open_help(self, _event) -> None:
-        with wx.Dialog(self, title="Hindi Typing Guide (100% Offline)", size=(720, 560)) as dlg:
-            dlg.SetMinSize((640, 440))
+        display_rect = wx.Display(wx.Display.GetFromWindow(self)).GetClientArea()
+        width = min(860, max(680, display_rect.GetWidth() - 120))
+        height = min(720, max(540, display_rect.GetHeight() - 100))
+        dlg_style = wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.MAXIMIZE_BOX
+        with wx.Dialog(
+            self,
+            title="Hindi Typing Guide (100% Offline)",
+            size=(width, height),
+            style=dlg_style,
+        ) as dlg:
+            dlg.SetMinSize((620, 440))
             sizer = wx.BoxSizer(wx.VERTICAL)
-            text = wx.TextCtrl(
-                dlg,
-                value=format_typing_guide_text(),
-                style=wx.TE_MULTILINE | wx.TE_READONLY | wx.TE_DONTWRAP,
-            )
-            mono = wx.Font(wx.FontInfo(10).Family(wx.FONTFAMILY_TELETYPE))
-            text.SetFont(mono)
-            sizer.Add(text, 1, wx.EXPAND | wx.ALL, 12)
+            scroller = self._build_guide_scroller(dlg, font_size=11)
+            sizer.Add(scroller, 1, wx.EXPAND | wx.ALL, 8)
             close_btn = wx.Button(dlg, wx.ID_CLOSE, label="Close")
             close_btn.Bind(wx.EVT_BUTTON, lambda _e: dlg.EndModal(wx.ID_CLOSE))
             sizer.Add(close_btn, 0, wx.ALIGN_RIGHT | wx.RIGHT | wx.BOTTOM, 12)
             dlg.SetSizer(sizer)
             apply_dark_theme(dlg)
-            text.SetInsertionPoint(0)
-            text.ShowPosition(0)
-            wx.CallAfter(lambda t=text: (t.SetInsertionPoint(0), t.ShowPosition(0)) if t and not t.IsBeingDeleted() else None)
+            scroller.Scroll(0, 0)
             dlg.CentreOnParent()
             dlg.ShowModal()
 

@@ -56,6 +56,7 @@ _COMPOUND_SUFFIXES: tuple[tuple[str, str], ...] = (
 )
 
 _VARIANT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("sh", ("Sh", "s")),
     ("d", ("D", "R", "d")),
     ("dh", ("Dh", "Rh", "dh")),
     ("t", ("T", "t")),
@@ -322,6 +323,18 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
     # Chandra-o loanword variant for the raw phonetic form (e.g. "ो" -> "ॉ").
     if "ो" in base:
         push(base.replace("ो", "ॉ", 1))
+
+    # Hindi/Sanskrit phonological alternations:
+    # - `sh` -> `ष` + `ण` (Natva rule: e.g. `poshan` -> `पोषण`, `shoshan` -> `शोषण`).
+    # - Trailing `ा` dropped (e.g. `manushya` -> `मनुष्य`, `bhavishya` -> `भविष्य`, `rama` -> `राम`).
+    sh_idx = lower.find("sh")
+    if sh_idx >= 0 and "n" in lower[sh_idx + 2 :]:
+        tail = lower[sh_idx + 2 :].replace("n", "N")
+        push(_phonetic_word(lower[:sh_idx] + "Sh" + tail))
+    if base.endswith("ा") and len(base) >= 3:
+        push(base[:-1])
+        if "sh" in lower:
+            push(_phonetic_word(lower.replace("sh", "Sh")).rstrip("ा"))
 
     for src, replacements in _VARIANT_RULES:
         if len(suggestions) >= max_pool:
