@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
@@ -46,13 +47,22 @@ def is_engine_available() -> bool:
         return False
 
 
+DEFAULT_MAX_LOADED_MODELS = 2
+
+
 class OfflineTranslatorManager:
     """Manages on-demand HTTPS language pack downloads and 100% offline translation."""
 
-    def __init__(self, data_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        data_dir: Path | None = None,
+        max_loaded_models: int = DEFAULT_MAX_LOADED_MODELS,
+    ) -> None:
         self._explicit_dir = data_dir
+        self._max_loaded_models = max(1, int(max_loaded_models))
         self._lock = threading.Lock()
-        self._loaded_models: dict[Path, tuple[object, object, InstalledPackage]] = {}
+        self._loaded_models: OrderedDict[Path, tuple[object, object, InstalledPackage]] = OrderedDict()
+        self._installed_cache: list[InstalledPackage] | None = None
 
     @property
     def data_dir(self) -> Path:
@@ -89,9 +99,25 @@ class OfflineTranslatorManager:
             raise
         return packages
 
-    def list_installed_packages(self) -> list[InstalledPackage]:
+    def invalidate_cache(self) -> None:
+        """Clear the cached list of installed packages so the next query rescans disk."""
+        with self._lock:
+            self._installed_cache = None
+
+    def unload_models(self) -> None:
+        """Release all cached CTranslate2 / SentencePiece model instances from memory."""
+        with self._lock:
+            self._loaded_models.clear()
+
+    def list_installed_packages(self, *, use_cache: bool = True) -> list[InstalledPackage]:
         """List all valid locally installed offline language packs."""
+        with self._lock:
+            if use_cache and self._installed_cache is not None:
+                return list(self._installed_cache)
+
         if not self.packages_dir.is_dir():
+            with self._lock:
+                self._installed_cache = []
             return []
 
         installed: list[InstalledPackage] = []
@@ -107,7 +133,10 @@ class OfflineTranslatorManager:
             except (OSError, json.JSONDecodeError, KeyError, ValueError):
                 continue
 
-        return sorted(installed, key=lambda p: (p.from_name.lower(), p.to_name.lower()))
+        sorted_installed = sorted(installed, key=lambda p: (p.from_name.lower(), p.to_name.lower()))
+        with self._lock:
+            self._installed_cache = sorted_installed
+        return list(sorted_installed)
 
     def download_and_install(
         self,
@@ -168,6 +197,7 @@ class OfflineTranslatorManager:
 
             with self._lock:
                 self._loaded_models.pop(target_dir, None)
+                self._installed_cache = None
                 if target_dir.exists():
                     shutil.move(str(target_dir), str(backup_dir))
                 shutil.move(str(extracted_root), str(target_dir))
@@ -180,11 +210,13 @@ class OfflineTranslatorManager:
             self.verify_package(installed_pkg)
             if backup_dir.exists():
                 shutil.rmtree(backup_dir, ignore_errors=True)
+            self.invalidate_cache()
             return installed_pkg
         except Exception:
             if swapped_in:
                 with self._lock:
                     self._loaded_models.pop(target_dir, None)
+                    self._installed_cache = None
                     if target_dir.exists():
                         shutil.rmtree(target_dir, ignore_errors=True)
                     if backup_dir.exists():
@@ -205,6 +237,7 @@ class OfflineTranslatorManager:
         with self._lock:
             self._loaded_models.pop(target_dir, None)
             self._loaded_models.pop(package.package_dir, None)
+            self._installed_cache = None
         if target_dir.exists():
             shutil.rmtree(target_dir)
 
@@ -227,6 +260,7 @@ class OfflineTranslatorManager:
         with self._lock:
             cached = self._loaded_models.get(pkg.package_dir)
             if cached is not None:
+                self._loaded_models.move_to_end(pkg.package_dir)
                 return cached
 
             import ctranslate2
@@ -241,6 +275,8 @@ class OfflineTranslatorManager:
             )
             entry = (translator, sp, pkg)
             self._loaded_models[pkg.package_dir] = entry
+            while len(self._loaded_models) > self._max_loaded_models:
+                self._loaded_models.popitem(last=False)
             return entry
 
     def verify_package(self, pkg: InstalledPackage) -> str:

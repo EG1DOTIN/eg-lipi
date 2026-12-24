@@ -141,31 +141,53 @@ def load_special_chars_dataset(
     return load_char_dataset(data_path or SPECIAL_CHARS_FILE, kind="symbol")
 
 
+SearchIndexEntry = tuple[CharEntry, str, str]
+
+
+def build_search_index(entries: Iterable[CharEntry]) -> tuple[SearchIndexEntry, ...]:
+    """Precompute lowercase search haystacks and codepoints for fast filtering."""
+    return tuple(
+        (
+            entry,
+            f"{entry.name} {entry.subgroup.replace('-', ' ')} {entry.category}".lower(),
+            entry.codepoints.lower(),
+        )
+        for entry in entries
+    )
+
+
+def filter_indexed_chars(
+    index: Iterable[SearchIndexEntry],
+    query: str = "",
+    include_skin_tones: bool = False,
+) -> list[CharEntry]:
+    """Filter pre-indexed character entries by search query and skin-tone preference."""
+    tokens = [tok for tok in query.strip().lower().split() if tok]
+    results: list[CharEntry] = []
+
+    for entry, haystack, codepoints in index:
+        if entry.is_skin_tone and not include_skin_tones:
+            continue
+        if not tokens:
+            results.append(entry)
+            continue
+        if all(tok in haystack or tok in entry.char or tok in codepoints for tok in tokens):
+            results.append(entry)
+
+    return results
+
+
 def filter_chars(
     entries: Iterable[CharEntry],
     query: str = "",
     include_skin_tones: bool = False,
 ) -> list[CharEntry]:
     """Filter character entries by search query and skin-tone preference."""
-    tokens = [tok for tok in query.strip().lower().split() if tok]
-    results: list[CharEntry] = []
-
-    for entry in entries:
-        if entry.is_skin_tone and not include_skin_tones:
-            continue
-        if not tokens:
-            results.append(entry)
-            continue
-
-        haystack = f"{entry.name} {entry.subgroup.replace('-', ' ')} {entry.category}".lower()
-        codepoints = entry.codepoints.lower()
-        if all(
-            tok in haystack or tok in entry.char or tok in codepoints
-            for tok in tokens
-        ):
-            results.append(entry)
-
-    return results
+    return filter_indexed_chars(
+        build_search_index(entries),
+        query=query,
+        include_skin_tones=include_skin_tones,
+    )
 
 
 filter_emojis = filter_chars

@@ -170,22 +170,39 @@ class EmojiGridCanvas(wx.ScrolledWindow):
         self.Refresh(False)
         event.Skip()
 
+    def _cell_screen_rect(self, idx: int) -> wx.Rect | None:
+        if not (0 <= idx < len(self._entries)) or self._cols <= 0:
+            return None
+        row, col = divmod(idx, self._cols)
+        ux = self._padding + col * self._cell_size
+        uy = self._padding + row * self._cell_size
+        sx, sy = self.CalcScrolledPosition(ux, uy)
+        return wx.Rect(sx, sy, self._cell_size, self._cell_size)
+
+    def _refresh_cell(self, idx: int) -> None:
+        rect = self._cell_screen_rect(idx)
+        if rect is not None:
+            self.RefreshRect(rect, False)
+
     def _on_motion(self, event: wx.MouseEvent) -> None:
         idx = self._index_at_point(event.GetPosition())
         if idx != self._hover_idx:
+            old_idx = self._hover_idx
             self._hover_idx = idx
             if 0 <= idx < len(self._entries):
                 ent = self._entries[idx]
                 self.SetToolTip(f"{ent.name} ({ent.codepoints})")
             else:
                 self.SetToolTip(None)
-            self.Refresh(False)
+            self._refresh_cell(old_idx)
+            self._refresh_cell(idx)
 
     def _on_leave(self, _event: wx.MouseEvent) -> None:
         if self._hover_idx != -1:
+            old_idx = self._hover_idx
             self._hover_idx = -1
             self.SetToolTip(None)
-            self.Refresh(False)
+            self._refresh_cell(old_idx)
 
     def _on_left_down(self, event: wx.MouseEvent) -> None:
         self.SetFocus()
@@ -286,6 +303,7 @@ class WxPickerPanel(wx.Panel):
         sizer.Add(wx.StaticLine(self), 0, wx.EXPAND)
 
         bottom = wx.BoxSizer(wx.HORIZONTAL)
+        self._bottom_sizer = bottom
         self.preview_char_lbl = wx.StaticText(self, label="😀")
         pf = self.preview_char_lbl.GetFont()
         pf.SetPointSize(24)
@@ -386,8 +404,9 @@ class WxPickerPanel(wx.Panel):
         self.preview_char_lbl.SetLabel(entry.char)
         self.preview_name_lbl.SetLabel(entry.name.title())
         self.preview_meta_lbl.SetLabel(f"{entry.category}  •  {format_codepoints(entry.char)}")
-        self.copy_btn.Enable(True)
-        self.Layout()
+        if not self.copy_btn.IsEnabled():
+            self.copy_btn.Enable(True)
+        self._bottom_sizer.Layout()
         if auto_copy:
             self.copy_selected()
 

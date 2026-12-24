@@ -72,6 +72,17 @@ class WxHindiTypingPanel(wx.Panel):
         )
         self.sug_panel = wx.Panel(self)
         self.sug_sizer = wx.BoxSizer(wx.HORIZONTAL)
+        self._sug_placeholder = wx.StaticText(
+            self.sug_panel,
+            label="Type a Roman word (e.g. 'pahaad', 'namaste', 'kshama') to see Hindi suggestions...",
+        )
+        self.sug_sizer.Add(self._sug_placeholder, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 4)
+        for idx in range(6):
+            btn = wx.Button(self.sug_panel, label="")
+            btn.Bind(wx.EVT_BUTTON, lambda _e, i=idx: self._on_suggestion_clicked(i))
+            btn.Hide()
+            self.sug_sizer.Add(btn, 0, wx.ALL, 2)
+            self._suggestion_buttons.append(btn)
         self.sug_panel.SetSizer(self.sug_sizer)
         sug_box.Add(self.sug_panel, 1, wx.EXPAND)
         root.Add(sug_box, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, 10)
@@ -145,33 +156,30 @@ class WxHindiTypingPanel(wx.Panel):
         self.output_ctrl.ChangeValue(converted)
         self._refresh_suggestions(extract_last_word(raw))
 
+    def _on_suggestion_clicked(self, idx: int) -> None:
+        if 0 <= idx < len(self._current_candidates) and self._current_token:
+            self._apply_suggestion(self._current_token, self._current_candidates[idx])
+
     def _refresh_suggestions(self, token: str) -> None:
+        self._current_token = token
+        candidates = suggest_hindi_words(token, limit=6) if token else []
+        self._current_candidates = candidates
         self.sug_panel.Freeze()
         try:
-            self.sug_sizer.Clear(delete_windows=True)
-            self._suggestion_buttons.clear()
-            self._current_token = token
-            candidates = suggest_hindi_words(token, limit=6) if token else []
-            self._current_candidates = candidates
-            if not candidates:
-                lbl = wx.StaticText(
-                    self.sug_panel,
-                    label="Type a Roman word (e.g. 'pahaad', 'namaste', 'kshama') to see Hindi suggestions...",
-                )
-                self.sug_sizer.Add(lbl, 0, wx.ALIGN_CENTER_VERTICAL | wx.ALL, 4)
-            else:
-                sug_font = self.GetFont()
-                sug_font.SetPointSize(max(10, self._font_size - 2))
-                for idx, cand in enumerate(candidates, 1):
-                    btn = wx.Button(self.sug_panel, label=f"{idx}. {cand}")
+            self._sug_placeholder.Show(not candidates)
+            sug_font = self.GetFont()
+            sug_font.SetPointSize(max(10, self._font_size - 2))
+            for idx, btn in enumerate(self._suggestion_buttons):
+                if idx < len(candidates):
+                    cand = candidates[idx]
+                    btn.SetLabel(f"{idx + 1}. {cand}")
                     btn.SetFont(sug_font)
-                    btn.SetToolTip(f"Replace '{token}' with '{cand}' (Alt+{idx})")
-                    btn.Bind(wx.EVT_BUTTON, lambda _e, c=cand, t=token: self._apply_suggestion(t, c))
-                    self.sug_sizer.Add(btn, 0, wx.ALL, 2)
-                    self._suggestion_buttons.append(btn)
+                    btn.SetToolTip(f"Replace '{token}' with '{cand}' (Alt+{idx + 1})")
+                    btn.Show(True)
+                else:
+                    btn.Hide()
         finally:
             self.sug_panel.Layout()
-            self.Layout()
             self.sug_panel.Thaw()
 
     def _on_input_key_down(self, event: wx.KeyEvent) -> None:
