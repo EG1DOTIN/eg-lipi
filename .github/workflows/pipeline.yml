@@ -23,10 +23,13 @@ jobs:
   test:
     name: Tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macOS runs the full unit + GUI test suite inside `build-setups` before packaging,
+        # avoiding duplicate macOS arm64 runner queuing on every release.
+        os: [ubuntu-latest, windows-latest]
 
     steps:
       - name: Checkout repository
@@ -120,6 +123,7 @@ jobs:
     needs: [test, verify-version]
     if: needs.verify-version.outputs.should_build == 'true'
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -131,7 +135,8 @@ jobs:
             os: ubuntu-24.04
             artifact: eg-lipi-linux-x64-setups
           - label: macOS arm64
-            os: macos-latest
+            # Pin macos-15 (arm64) to avoid floating macos-latest capacity outages.
+            os: macos-15
             artifact: eg-lipi-macos-arm64-setups
 
     steps:

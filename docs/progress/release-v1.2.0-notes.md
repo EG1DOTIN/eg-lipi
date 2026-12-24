@@ -1,7 +1,7 @@
 # eg-lipi v1.2.0 Release Notes
 
 **Release Date:** 2026-12-24  
-**Version:** `1.2.0` (single-source [`VERSION`](./VERSION))
+**Version:** `1.2.0` (single-source [`VERSION`](../../VERSION))
 
 ---
 
@@ -28,7 +28,7 @@
   - Separate backward-compatible `emoji` and `symbol` buckets in `recent.json`, preserved original `entry.kind` when re-copying from History, preserved Translator language choices across tab switches, Translator **Clear** button, `Ctrl+Enter` shortcut, text + language swap, pack removal confirmation, numeric download progress gauge, and source-language-aware verification samples.
   - System tray double-toggle fix, lazy menu IDs, tray availability check before hiding on close, and `Ctrl++` / numpad / `Ctrl+0` zoom shortcuts.
 - **Documentation & Build Improvements:**
-  - Updated [`README.md`](./README.md) with full per-OS **Installation**, **Uninstallation** (including user data & downloaded emoji font cleanup), and **Build from Source** instructions.
+  - Updated [`README.md`](../../README.md) with full per-OS **Installation**, **Uninstallation** (including user data & downloaded emoji font cleanup), and **Build from Source** instructions.
   - Dynamic Unicode version and `Installed-Size` in `.deb` packaging, macOS `_prune_bloat` support, and CI verification keeping the `README.md` version badge synced with `VERSION`.
 
 ---
