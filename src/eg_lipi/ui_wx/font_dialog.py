@@ -140,15 +140,20 @@ class WxFontInstallerDialog(wx.Dialog):
         threading.Thread(target=worker, daemon=True).start()
 
     def _update_progress(self, msg: str) -> None:
+        if not self or self.IsBeingDeleted():
+            return
         if self._busy:
             self.progress_lbl.SetLabel(msg[:80])
             self.progress_bar.Pulse()
 
     def _finish_task(self, error_msg: str | None) -> None:
+        if not self or self.IsBeingDeleted():
+            return
         self._set_busy(False)
         status = detect_emoji_fonts()
         self._render_status(status)
-        self._on_status_changed(status)
+        if self._on_status_changed is not None:
+            self._on_status_changed(status)
         if error_msg:
             wx.MessageBox(error_msg, "Font installation failed", wx.OK | wx.ICON_ERROR, self)
         elif status.installed:

@@ -17,7 +17,7 @@ class WxHistoryDialog(wx.Dialog):
         self,
         parent: wx.Window,
         store: RotatingHistoryStore,
-        copy_cb: Callable[[str], None],
+        copy_cb: Callable[[str, str], None],
     ) -> None:
         super().__init__(parent, title="Rotating Copy History", size=(640, 440))
         self.store = store
@@ -78,7 +78,9 @@ class WxHistoryDialog(wx.Dialog):
     def _on_copy_selected(self, _event) -> None:
         idx = self.listbox.GetSelection()
         if 0 <= idx < len(self._visible_entries):
-            self._copy_cb(self._visible_entries[idx].text)
+            entry = self._visible_entries[idx]
+            self._copy_cb(entry.text, entry.kind)
+            self._populate()
 
     def _on_clear(self, _event) -> None:
         self.store.clear()

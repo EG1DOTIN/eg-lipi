@@ -28,6 +28,15 @@ _VARIANT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
 )
 
 
+def _normalize_word_case(word: str) -> str:
+    """Lowercase ALL-CAPS or Title-Case words while preserving explicit mid-word ITRANS case."""
+    if len(word) > 1 and word.isupper():
+        return word.lower()
+    if len(word) > 1 and word[0].isupper() and word[1:].islower():
+        return word.lower()
+    return word
+
+
 def _match_prefix(text: str, pos: int, keys: list[str]) -> str | None:
     for k in keys:
         if text.startswith(k, pos):
@@ -40,6 +49,7 @@ def _phonetic_word(word: str) -> str:
     if not word:
         return ""
 
+    word = _normalize_word_case(word)
     out: list[str] = []
     i = 0
     n = len(word)
@@ -110,7 +120,7 @@ def transliterate_word_to_hindi(word: str) -> str:
 
 def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
     """Return ranked Devanagari spelling candidates for a Romanized word."""
-    cleaned = word.strip()
+    cleaned = _normalize_word_case(word.strip())
     if not cleaned:
         return []
 
@@ -125,18 +135,21 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
         push(COMMON_WORDS[lower])
     push(_phonetic_word(cleaned))
 
+    max_pool = limit + 4
     for src, replacements in _VARIANT_RULES:
+        if len(suggestions) >= max_pool:
+            break
         if src not in lower:
             continue
         for rep in replacements:
             idx = lower.rfind(src)
             if idx >= 0:
-                push(_phonetic_word(cleaned[:idx] + rep + cleaned[idx + len(src) :]))
+                push(_phonetic_word(lower[:idx] + rep + lower[idx + len(src) :]))
             alt2 = lower.replace(src, rep)
             if alt2 in COMMON_WORDS:
                 push(COMMON_WORDS[alt2])
             push(_phonetic_word(alt2))
-            if len(suggestions) >= limit + 4:
+            if len(suggestions) >= max_pool:
                 break
 
     if len(lower) >= 2 and len(suggestions) < limit:
@@ -151,7 +164,7 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
 
 def extract_last_word(text: str) -> str:
     """Return the trailing Roman alphabetic token being typed, or empty string."""
-    m = re.search(r"([A-Za-z^]+)$", text)
+    m = re.search(r"([A-Za-z^]+(?:\.n[A-Za-z^]*)*)$", text)
     return m.group(1) if m else ""
 
 
@@ -176,17 +189,25 @@ def transliterate_to_hindi(
         result.append(overrides.get(raw_word.lower()) or transliterate_word_to_hindi(raw_word))
         token.clear()
 
-    for ch in text:
-        if ch.isalpha() or ch == "^":
+    i = 0
+    n = len(text)
+    while i < n:
+        ch = text[i]
+        if (ch.isascii() and ch.isalpha()) or ch == "^":
             token.append(ch)
+            i += 1
+        elif ch == "." and token and i + 1 < n and text[i + 1] == "n":
+            token.append(".n")
+            i += 2
         else:
             flush_token()
             if ch == "." and danda_period:
                 result.append("।")
-            elif convert_digits and ch.isdigit():
+            elif convert_digits and ch.isascii() and ch.isdigit():
                 result.append(ch.translate(DEVANAGARI_DIGITS))
             else:
                 result.append(ch)
+            i += 1
 
     flush_token()
     return "".join(result)

@@ -161,7 +161,7 @@ class TestWxWindow(unittest.TestCase):
                 history.clear()
                 history.record("नमस्ते", kind="hindi")
                 history.record("😀", kind="emoji")
-                with WxHistoryDialog(frame, history, lambda _t: None) as hdlg:
+                with WxHistoryDialog(frame, history, lambda _t, _k: None) as hdlg:
                     self.assertEqual(hdlg.listbox.GetCount(), 2)
                     hdlg.filter_ctrl.SetValue("नमस्ते")
                     hdlg._populate()

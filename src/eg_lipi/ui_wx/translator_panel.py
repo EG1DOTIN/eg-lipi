@@ -114,6 +114,9 @@ class WxOfflineTranslatorPanel(wx.Panel):
         self.Layout()
 
     def _sync_language_choices(self) -> None:
+        prev_from = self._selected_lang_code(self.from_choice)
+        prev_to = self._selected_lang_code(self.to_choice)
+
         langs = self.manager.available_languages_map()
         self._lang_codes = list(langs.keys())
         self.from_choice.Clear()
@@ -124,8 +127,14 @@ class WxOfflineTranslatorPanel(wx.Panel):
             self.to_choice.Append(label)
 
         if self._lang_codes:
-            self.from_choice.SetSelection(0)
-            self.to_choice.SetSelection(1 if len(self._lang_codes) > 1 else 0)
+            fi = self._lang_codes.index(prev_from) if prev_from in self._lang_codes else 0
+            ti = (
+                self._lang_codes.index(prev_to)
+                if prev_to in self._lang_codes
+                else (1 if len(self._lang_codes) > 1 else 0)
+            )
+            self.from_choice.SetSelection(fi)
+            self.to_choice.SetSelection(ti)
         self._update_route_status()
 
     def _selected_lang_code(self, choice: wx.Choice) -> str | None:

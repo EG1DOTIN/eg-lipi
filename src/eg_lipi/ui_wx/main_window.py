@@ -140,7 +140,7 @@ class WxEmojiPickerFrame(wx.Frame):
         font_size_menu = wx.Menu()
         fs_inc = font_size_menu.Append(wx.ID_ANY, "Increase Font Size\tCtrl++")
         fs_dec = font_size_menu.Append(wx.ID_ANY, "Decrease Font Size\tCtrl+-")
-        fs_rst = font_size_menu.Append(wx.ID_ANY, f"Reset Font Size ({DEFAULT_FONT_SIZE}px)")
+        fs_rst = font_size_menu.Append(wx.ID_ANY, f"Reset Font Size ({DEFAULT_FONT_SIZE}px)\tCtrl+0")
         font_size_menu.AppendSeparator()
         self.Bind(
             wx.EVT_MENU,
@@ -213,8 +213,12 @@ class WxEmojiPickerFrame(wx.Frame):
                 (wx.ACCEL_CTRL, ord("3"), m_hindi.GetId()),
                 (wx.ACCEL_CTRL, ord("4"), m_trans.GetId()),
                 (wx.ACCEL_CTRL, ord("="), fs_inc.GetId()),
+                (wx.ACCEL_CTRL | wx.ACCEL_SHIFT, ord("="), fs_inc.GetId()),
                 (wx.ACCEL_CTRL, ord("+"), fs_inc.GetId()),
+                (wx.ACCEL_CTRL, wx.WXK_NUMPAD_ADD, fs_inc.GetId()),
                 (wx.ACCEL_CTRL, ord("-"), fs_dec.GetId()),
+                (wx.ACCEL_CTRL, wx.WXK_NUMPAD_SUBTRACT, fs_dec.GetId()),
+                (wx.ACCEL_CTRL, ord("0"), fs_rst.GetId()),
             ]
         )
         self.SetAcceleratorTable(accel)
@@ -374,7 +378,12 @@ class WxEmojiPickerFrame(wx.Frame):
             return
         self.picker_panel.copy_selected()
 
-    def _copy_to_clipboard(self, text: str, record_recent: bool = True) -> None:
+    def _copy_to_clipboard(
+        self,
+        text: str,
+        record_recent: bool = True,
+        kind: str | None = None,
+    ) -> None:
         if wx.TheClipboard.Open():
             try:
                 wx.TheClipboard.SetData(wx.TextDataObject(text))
@@ -383,7 +392,7 @@ class WxEmojiPickerFrame(wx.Frame):
                 wx.TheClipboard.Close()
         if record_recent:
             self.service.recent.add(text)
-        self.history_store.record(text, kind=self._active_mode)
+        self.history_store.record(text, kind=kind or self._active_mode)
 
     def _on_toggle_system_tray(self, _event) -> None:
         enabled = self.tray_menu_item.IsChecked()
@@ -425,7 +434,7 @@ class WxEmojiPickerFrame(wx.Frame):
         with WxHistoryDialog(
             self,
             self.history_store,
-            lambda txt: self._copy_to_clipboard(txt, False),
+            lambda txt, kind: self._copy_to_clipboard(txt, False, kind=kind),
         ) as dlg:
             dlg.ShowModal()
 
@@ -522,7 +531,8 @@ class WxEmojiPickerFrame(wx.Frame):
         )
 
     def _on_close(self, event: wx.CloseEvent) -> None:
-        if self.settings_store.current.system_tray and not self._force_exit:
+        tray_ready = self._tray_icon is not None and self._tray_icon.is_available()
+        if self.settings_store.current.system_tray and tray_ready and not self._force_exit:
             if event.CanVeto():
                 event.Veto()
             self.Hide()
