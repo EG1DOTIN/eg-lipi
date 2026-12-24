@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import json
-import os
 import re
+import shutil
 import stat
 import zipfile
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from eg_lipi.net import validate_https_url
 
@@ -127,29 +127,64 @@ def parse_package_index(raw_json: str) -> list[AvailablePackage]:
 
 def safe_extract_zip(zip_path: Path, dest_dir: Path) -> Path:
     """Safely extract an .argosmodel archive guarding against zip-slip, symlinks, and zip bombs."""
+    dest_dir.mkdir(parents=True, exist_ok=True)
     dest_resolved = dest_dir.resolve()
-    total_uncompressed = 0
+    declared_total = 0
+    actual_total = 0
 
     with zipfile.ZipFile(zip_path, "r") as zf:
         members = zf.infolist()
         if len(members) > MAX_ARCHIVE_MEMBERS:
             raise ValueError(f"Archive contains too many entries ({len(members)} > {MAX_ARCHIVE_MEMBERS}).")
 
+        validated_members: list[tuple[zipfile.ZipInfo, Path]] = []
         for member in members:
+            name = member.filename
+            if (
+                "\x00" in name
+                or name.startswith(("/", "\\"))
+                or PurePosixPath(name).is_absolute()
+                or PureWindowsPath(name).is_absolute()
+            ):
+                raise ValueError(f"Unsafe archive entry path: {name}")
+
             mode = (member.external_attr >> 16) & 0o170000
             if stat.S_ISLNK(mode):
-                raise ValueError(f"Symlink entries are not permitted in language packs: {member.filename}")
-            if member.file_size < 0:
-                raise ValueError(f"Invalid member size for {member.filename}")
-            total_uncompressed += member.file_size
-            if total_uncompressed > MAX_EXTRACTED_BYTES:
+                raise ValueError(f"Symlink entries are not permitted in language packs: {name}")
+            if member.file_size < 0 or member.compress_size < 0:
+                raise ValueError(f"Invalid member size for {name}")
+            declared_total += member.file_size
+            if declared_total > MAX_EXTRACTED_BYTES:
                 raise ValueError("Archive exceeds maximum uncompressed size limit.")
 
-            member_path = (dest_resolved / member.filename).resolve()
-            if not str(member_path).startswith(str(dest_resolved) + os.sep) and member_path != dest_resolved:
-                raise ValueError(f"Unsafe archive entry path: {member.filename}")
+            member_path = (dest_resolved / name).resolve()
+            if not member_path.is_relative_to(dest_resolved):
+                raise ValueError(f"Unsafe archive entry path: {name}")
+            validated_members.append((member, member_path))
 
-        zf.extractall(dest_resolved)
+        try:
+            for member, member_path in validated_members:
+                if member.is_dir():
+                    member_path.mkdir(parents=True, exist_ok=True)
+                    continue
+                member_path.parent.mkdir(parents=True, exist_ok=True)
+                with zf.open(member, "r") as src, member_path.open("wb") as out:
+                    while True:
+                        chunk = src.read(65536)
+                        if not chunk:
+                            break
+                        actual_total += len(chunk)
+                        if actual_total > MAX_EXTRACTED_BYTES:
+                            raise ValueError("Archive exceeds maximum uncompressed size limit.")
+                        out.write(chunk)
+        except Exception:
+            if dest_resolved.exists():
+                for child in dest_resolved.iterdir():
+                    if child.is_dir() and not child.is_symlink():
+                        shutil.rmtree(child, ignore_errors=True)
+                    else:
+                        child.unlink(missing_ok=True)
+            raise
 
     if (dest_resolved / "metadata.json").is_file():
         return dest_resolved

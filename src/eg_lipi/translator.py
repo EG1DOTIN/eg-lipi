@@ -76,11 +76,17 @@ class OfflineTranslatorManager:
             return []
 
     def fetch_available_packages(self, url: str = ARGOS_INDEX_URL) -> list[AvailablePackage]:
-        """Download the latest language package index over HTTPS and cache it locally."""
+        """Download the latest language package index over HTTPS and cache it atomically."""
         raw_json = fetch_https_text(url, timeout=20)
         packages = parse_package_index(raw_json)
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.index_cache_path.write_text(raw_json, encoding="utf-8")
+        tmp_path = self.index_cache_path.with_name(f".{self.index_cache_path.name}.part")
+        try:
+            tmp_path.write_text(raw_json, encoding="utf-8")
+            tmp_path.replace(self.index_cache_path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
         return packages
 
     def list_installed_packages(self) -> list[InstalledPackage]:
@@ -120,14 +126,17 @@ class OfflineTranslatorManager:
 
         self.packages_dir.mkdir(parents=True, exist_ok=True)
         staging_dir = self.packages_dir / f".staging_{from_code}_{to_code}"
+        backup_dir = self.packages_dir / f".backup_{from_code}_{to_code}"
         archive_path = self.packages_dir / f".download_{from_code}_{to_code}.argosmodel"
         target_dir = (self.packages_dir / f"{from_code}_{to_code}").resolve()
         if target_dir.parent != self.packages_dir.resolve():
             raise ValueError("Invalid target directory for language pack.")
 
-        if staging_dir.exists():
-            shutil.rmtree(staging_dir, ignore_errors=True)
+        for temp_dir in (staging_dir, backup_dir):
+            if temp_dir.exists():
+                shutil.rmtree(temp_dir, ignore_errors=True)
         staging_dir.mkdir(parents=True, exist_ok=True)
+        swapped_in = False
 
         try:
             if progress_cb:
@@ -160,18 +169,26 @@ class OfflineTranslatorManager:
             with self._lock:
                 self._loaded_models.pop(target_dir, None)
                 if target_dir.exists():
-                    shutil.rmtree(target_dir)
+                    shutil.move(str(target_dir), str(backup_dir))
                 shutil.move(str(extracted_root), str(target_dir))
+                swapped_in = True
 
             if progress_cb:
                 progress_cb(f"Verifying offline translation for {package.label}...")
 
             installed_pkg = self._load_package_metadata(target_dir)
             self.verify_package(installed_pkg)
+            if backup_dir.exists():
+                shutil.rmtree(backup_dir, ignore_errors=True)
             return installed_pkg
         except Exception:
-            if target_dir.exists() and not (target_dir / "metadata.json").is_file():
-                shutil.rmtree(target_dir, ignore_errors=True)
+            if swapped_in:
+                with self._lock:
+                    self._loaded_models.pop(target_dir, None)
+                    if target_dir.exists():
+                        shutil.rmtree(target_dir, ignore_errors=True)
+                    if backup_dir.exists():
+                        shutil.move(str(backup_dir), str(target_dir))
             raise
         finally:
             if archive_path.exists():
@@ -180,11 +197,16 @@ class OfflineTranslatorManager:
                 shutil.rmtree(staging_dir, ignore_errors=True)
 
     def uninstall_package(self, package: InstalledPackage) -> None:
-        """Delete a downloaded language pack from disk."""
+        """Delete a downloaded language pack from disk after containment validation."""
+        packages_root = self.packages_dir.resolve()
+        target_dir = package.package_dir.resolve()
+        if target_dir.parent != packages_root or target_dir == packages_root:
+            raise ValueError(f"Refusing to remove directory outside packages root: {package.package_dir}")
         with self._lock:
+            self._loaded_models.pop(target_dir, None)
             self._loaded_models.pop(package.package_dir, None)
-        if package.package_dir.exists():
-            shutil.rmtree(package.package_dir)
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
 
     def _load_package_metadata(self, package_dir: Path) -> InstalledPackage:
         meta = json.loads((package_dir / "metadata.json").read_text(encoding="utf-8"))

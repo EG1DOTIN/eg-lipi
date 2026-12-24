@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from collections import deque
 from pathlib import Path
 from typing import Callable
 
@@ -52,8 +53,14 @@ def _register_windows_user_font(font_path: Path) -> None:
         import winreg
 
         key_path = r"Software\Microsoft\Windows NT\CurrentVersion\Fonts"
+        suffix = font_path.suffix.lower()
+        font_kind = (
+            "OpenType"
+            if suffix == ".otf"
+            else ("TrueType Collection" if suffix == ".ttc" else "TrueType")
+        )
         with winreg.CreateKey(winreg.HKEY_CURRENT_USER, key_path) as key:
-            winreg.SetValueEx(key, f"{font_path.stem} (TrueType)", 0, winreg.REG_SZ, str(font_path))
+            winreg.SetValueEx(key, f"{font_path.stem} ({font_kind})", 0, winreg.REG_SZ, str(font_path))
 
         ctypes.windll.gdi32.AddFontResourceW(str(font_path))
         ctypes.windll.user32.SendMessageTimeoutW(0xFFFF, 0x001D, 0, 0, 0x0002, 1000, None)
@@ -151,16 +158,26 @@ def install_system_emoji_font(
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
+    tail: deque[str] = deque(maxlen=10)
     assert proc.stdout is not None
     for line in proc.stdout:
         stripped = line.strip()
-        if stripped and progress_cb:
-            progress_cb(stripped)
+        if stripped:
+            tail.append(stripped)
+            if progress_cb:
+                progress_cb(stripped)
 
-    rc = proc.wait()
+    try:
+        rc = proc.wait(timeout=60)
+    except subprocess.TimeoutExpired as exc:
+        proc.kill()
+        raise RuntimeError("Package installation timed out while waiting for exit.") from exc
     if rc != 0:
-        raise RuntimeError(f"Package installation exited with status {rc}.")
+        detail = f"\n{chr(10).join(tail)}" if tail else ""
+        raise RuntimeError(f"Package installation exited with status {rc}.{detail}")
 
     if progress_cb:
         progress_cb("Refreshing system font cache...")

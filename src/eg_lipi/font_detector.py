@@ -120,6 +120,8 @@ def detect_emoji_fonts(simulate_missing: bool = False) -> FontStatus:
                 ["fc-list", "--format=%{family}|%{file}\n"],
                 capture_output=True,
                 text=True,
+                encoding="utf-8",
+                errors="replace",
                 timeout=5,
                 check=False,
             )
@@ -135,6 +137,8 @@ def detect_emoji_fonts(simulate_missing: bool = False) -> FontStatus:
                     ["fc-match", "--format=%{family}|%{file}", "emoji"],
                     capture_output=True,
                     text=True,
+                    encoding="utf-8",
+                    errors="replace",
                     timeout=5,
                     check=False,
                 )

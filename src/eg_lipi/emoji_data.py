@@ -210,11 +210,14 @@ class RecentStore:
         return list(self._chars)
 
     def _save(self) -> None:
+        target = self.path
+        tmp = target.with_name(f".{target.name}.part")
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(
                 json.dumps(self._chars, ensure_ascii=False),
                 encoding="utf-8",
             )
+            tmp.replace(target)
         except OSError:
-            pass
+            tmp.unlink(missing_ok=True)
