@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -128,6 +129,27 @@ def build_windows_setup(built_dir: Path, version: str, *, lite: bool = False) ->
     return out_exe
 
 
+def _read_unicode_version() -> str:
+    """Read the bundled Unicode emoji version from assets/emoji_data.json."""
+    emoji_json = ASSETS_DIR / "emoji_data.json"
+    try:
+        raw = json.loads(emoji_json.read_text(encoding="utf-8"))
+        ver = str(raw.get("version", "")).strip()
+        if ver:
+            return ver
+    except (OSError, json.JSONDecodeError):
+        pass
+    return "latest"
+
+
+def _dir_size_kb(root: Path) -> int:
+    total = 0
+    for item in root.rglob("*"):
+        if item.is_file() and not item.is_symlink():
+            total += item.stat().st_size
+    return max(1, (total + 1023) // 1024)
+
+
 def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Path:
     """Build a Debian/Ubuntu `.deb` setup package installing into `/opt/eg-lipi`."""
     suffix = "-lite-setup" if lite else "-setup"
@@ -174,16 +196,19 @@ def build_linux_deb(built_dir: Path, version: str, *, lite: bool = False) -> Pat
     debian_dir = pkg_root / "DEBIAN"
     debian_dir.mkdir(parents=True, exist_ok=True)
     edition_note = " (Lite edition without offline translator engine)" if lite else ""
+    unicode_ver = _read_unicode_version()
+    installed_kb = _dir_size_kb(pkg_root)
     (debian_dir / "control").write_text(
         "Package: eg-lipi\n"
         f"Version: {version}\n"
         "Section: utils\n"
         "Priority: optional\n"
         f"Architecture: {_deb_arch()}\n"
+        f"Installed-Size: {installed_kb}\n"
         "Maintainer: eg-lipi Authors <eg-lipi@users.noreply.github.com>\n"
         "Homepage: https://eg1.in\n"
         f"Description: Portable Emoji, Math, Offline Hindi Typing & Translator{edition_note}\n"
-        " Cross-platform desktop utility for Unicode 16.0 emojis, math & special\n"
+        f" Cross-platform desktop utility for Unicode {unicode_ver} emojis, math & special\n"
         " symbols, offline phonetic Hindi typing with Akshar board, and offline\n"
         " neural translation via CTranslate2 and SentencePiece.\n",
         encoding="utf-8",

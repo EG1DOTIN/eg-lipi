@@ -141,43 +141,65 @@ def load_special_chars_dataset(
     return load_char_dataset(data_path or SPECIAL_CHARS_FILE, kind="symbol")
 
 
+SearchIndexEntry = tuple[CharEntry, str, str]
+
+
+def build_search_index(entries: Iterable[CharEntry]) -> tuple[SearchIndexEntry, ...]:
+    """Precompute lowercase search haystacks and codepoints for fast filtering."""
+    return tuple(
+        (
+            entry,
+            f"{entry.name} {entry.subgroup.replace('-', ' ')} {entry.category}".lower(),
+            entry.codepoints.lower(),
+        )
+        for entry in entries
+    )
+
+
+def filter_indexed_chars(
+    index: Iterable[SearchIndexEntry],
+    query: str = "",
+    include_skin_tones: bool = False,
+) -> list[CharEntry]:
+    """Filter pre-indexed character entries by search query and skin-tone preference."""
+    tokens = [tok for tok in query.strip().lower().split() if tok]
+    results: list[CharEntry] = []
+
+    for entry, haystack, codepoints in index:
+        if entry.is_skin_tone and not include_skin_tones:
+            continue
+        if not tokens:
+            results.append(entry)
+            continue
+        if all(tok in haystack or tok in entry.char or tok in codepoints for tok in tokens):
+            results.append(entry)
+
+    return results
+
+
 def filter_chars(
     entries: Iterable[CharEntry],
     query: str = "",
     include_skin_tones: bool = False,
 ) -> list[CharEntry]:
     """Filter character entries by search query and skin-tone preference."""
-    tokens = [tok for tok in query.strip().lower().split() if tok]
-    results: list[CharEntry] = []
-
-    for entry in entries:
-        if entry.is_skin_tone and not include_skin_tones:
-            continue
-        if not tokens:
-            results.append(entry)
-            continue
-
-        haystack = f"{entry.name} {entry.subgroup.replace('-', ' ')} {entry.category}".lower()
-        codepoints = entry.codepoints.lower()
-        if all(
-            tok in haystack or tok in entry.char or tok in codepoints
-            for tok in tokens
-        ):
-            results.append(entry)
-
-    return results
+    return filter_indexed_chars(
+        build_search_index(entries),
+        query=query,
+        include_skin_tones=include_skin_tones,
+    )
 
 
 filter_emojis = filter_chars
 
 
 class RecentStore:
-    """Persists recently copied characters in the user's portable data directory."""
+    """Persists recently copied characters per mode (emoji/symbol) with legacy migration."""
 
     def __init__(self, path: Path | None = None, limit: int = MAX_RECENT) -> None:
         self._explicit_path = path
         self.limit = limit
-        self._chars: list[str] = []
+        self._by_mode: dict[str, list[str]] = {}
         self.load()
 
     @property
@@ -185,36 +207,67 @@ class RecentStore:
         return self._explicit_path or get_recent_file_path()
 
     def load(self) -> list[str]:
-        """Load recent characters from disk, safely ignoring corrupt data."""
+        """Load recent characters from disk, accepting legacy list or per-mode dict JSON."""
+        self._by_mode = {}
         try:
             data = json.loads(self.path.read_text(encoding="utf-8"))
-            if isinstance(data, list):
-                self._chars = [str(item) for item in data if isinstance(item, str) and item][: self.limit]
-            else:
-                self._chars = []
         except (OSError, json.JSONDecodeError):
-            self._chars = []
-        return list(self._chars)
+            return []
 
-    def add(self, char: str) -> list[str]:
-        """Record a character as most recently used and persist to disk."""
+        if isinstance(data, list):
+            cleaned = [str(item) for item in data if isinstance(item, str) and item][: self.limit]
+            if cleaned:
+                self._by_mode["general"] = cleaned
+        elif isinstance(data, dict):
+            for mode, items in data.items():
+                if isinstance(mode, str) and isinstance(items, list):
+                    cleaned = [str(item) for item in items if isinstance(item, str) and item][: self.limit]
+                    if cleaned:
+                        self._by_mode[mode] = cleaned
+        return self.items()
+
+    def add(self, char: str, mode: str = "general") -> list[str]:
+        """Record a character as most recently used within its mode bucket and persist."""
         if not char:
-            return list(self._chars)
-        updated = [char] + [c for c in self._chars if c != char]
-        self._chars = updated[: self.limit]
+            return self.items(mode=mode if mode in self._by_mode else None)
+        bucket_key = mode or "general"
+        current = self._by_mode.get(bucket_key, [])
+        updated = [char] + [c for c in current if c != char]
+        self._by_mode[bucket_key] = updated[: self.limit]
         self._save()
-        return list(self._chars)
+        return list(self._by_mode[bucket_key])
 
-    def items(self) -> list[str]:
-        """Return recently copied characters, newest first."""
-        return list(self._chars)
+    def items(self, mode: str | None = None) -> list[str]:
+        """Return recently copied characters, newest first (scoped to `mode` if provided)."""
+        if mode is not None:
+            merged: list[str] = []
+            for key in (mode, "general"):
+                for ch in self._by_mode.get(key, []):
+                    if ch not in merged:
+                        merged.append(ch)
+            return merged[: self.limit]
+
+        merged = []
+        for items in self._by_mode.values():
+            for ch in items:
+                if ch not in merged:
+                    merged.append(ch)
+        return merged[: self.limit]
 
     def _save(self) -> None:
+        target = self.path
+        tmp = target.with_name(f".{target.name}.part")
+        payload: object
+        if list(self._by_mode.keys()) == ["general"]:
+            payload = self._by_mode["general"]
+        else:
+            payload = self._by_mode
         try:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(
-                json.dumps(self._chars, ensure_ascii=False),
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp.write_text(
+                json.dumps(payload, ensure_ascii=False),
                 encoding="utf-8",
             )
+            tmp.replace(target)
         except OSError:
-            pass
+            tmp.unlink(missing_ok=True)

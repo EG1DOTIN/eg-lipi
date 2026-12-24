@@ -28,3 +28,27 @@ def apply_dark_theme(widget: wx.Window) -> None:
 
     for child in widget.GetChildren():
         apply_dark_theme(child)
+
+
+class ToastController:
+    """Reusable auto-clearing status toast bound to a wx.StaticText label."""
+
+    def __init__(self, owner: wx.Window, label: wx.StaticText) -> None:
+        self._label = label
+        self._timer = wx.Timer(owner)
+        owner.Bind(wx.EVT_TIMER, self._on_timer, self._timer)
+
+    def _on_timer(self, _event: wx.TimerEvent) -> None:
+        if self._label and not self._label.IsBeingDeleted():
+            self._label.SetLabel("")
+
+    def show(self, message: str, duration_ms: int = 1800) -> None:
+        self._label.SetLabel(message)
+        self._timer.StartOnce(duration_ms)
+
+    def clear(self) -> None:
+        self._timer.Stop()
+        self._label.SetLabel("")
+
+    def stop(self) -> None:
+        self._timer.Stop()

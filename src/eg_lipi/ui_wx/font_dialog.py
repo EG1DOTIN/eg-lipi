@@ -26,12 +26,19 @@ class WxFontInstallerDialog(wx.Dialog):
         font_status: FontStatus,
         on_status_changed,
     ) -> None:
-        super().__init__(parent, title="Emoji Font Setup", size=(680, 440))
+        super().__init__(
+            parent,
+            title="Emoji Font Setup",
+            size=(720, 480),
+            style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER | wx.MAXIMIZE_BOX,
+        )
         self.SetMinSize((620, 400))
         self._font_status = font_status
         self._on_status_changed = on_status_changed
         self._pkg_info = detect_package_manager()
         self._busy = False
+        self._closed = False
+        self.Bind(wx.EVT_CLOSE, self._on_dialog_close)
 
         root = wx.BoxSizer(wx.VERTICAL)
 
@@ -83,7 +90,7 @@ class WxFontInstallerDialog(wx.Dialog):
         close_row = wx.BoxSizer(wx.HORIZONTAL)
         close_row.AddStretchSpacer(1)
         close_btn = wx.Button(self, wx.ID_CLOSE, label="Close")
-        close_btn.Bind(wx.EVT_BUTTON, lambda _e: self.EndModal(wx.ID_CLOSE))
+        close_btn.Bind(wx.EVT_BUTTON, lambda _e: self._close_dialog())
         close_row.Add(close_btn, 0)
         root.Add(close_row, 0, wx.EXPAND | wx.ALL, 10)
 
@@ -139,16 +146,41 @@ class WxFontInstallerDialog(wx.Dialog):
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _on_dialog_close(self, event: wx.CloseEvent) -> None:
+        self._closed = True
+        event.Skip()
+
+    def _close_dialog(self) -> None:
+        self._closed = True
+        self.EndModal(wx.ID_CLOSE)
+
+    def Destroy(self) -> bool:  # noqa: N802
+        self._closed = True
+        return super().Destroy()
+
+    def _is_alive(self) -> bool:
+        if self._closed:
+            return False
+        try:
+            return bool(self) and not self.IsBeingDeleted()
+        except RuntimeError:
+            return False
+
     def _update_progress(self, msg: str) -> None:
+        if not self._is_alive():
+            return
         if self._busy:
             self.progress_lbl.SetLabel(msg[:80])
             self.progress_bar.Pulse()
 
     def _finish_task(self, error_msg: str | None) -> None:
+        if not self._is_alive():
+            return
         self._set_busy(False)
         status = detect_emoji_fonts()
         self._render_status(status)
-        self._on_status_changed(status)
+        if self._on_status_changed is not None:
+            self._on_status_changed(status)
         if error_msg:
             wx.MessageBox(error_msg, "Font installation failed", wx.OK | wx.ICON_ERROR, self)
         elif status.installed:

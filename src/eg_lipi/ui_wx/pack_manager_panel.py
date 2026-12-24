@@ -2,16 +2,20 @@
 
 from __future__ import annotations
 
+import re
 import threading
 from typing import Callable
 
 import wx
+
+_PERCENT_RE = re.compile(r"(\d{1,3})%")
 
 from eg_lipi.translator import (
     AvailablePackage,
     InstalledPackage,
     OfflineTranslatorManager,
     is_engine_available,
+    verification_sample_for_lang,
 )
 
 
@@ -83,6 +87,12 @@ class WxLanguagePackManagerPanel(wx.Panel):
         self._refresh_installed()
 
     def _populate_available_choice(self) -> None:
+        prev_idx = self.avail_choice.GetSelection()
+        prev_pair = (
+            (self._filtered_available[prev_idx].from_code, self._filtered_available[prev_idx].to_code)
+            if 0 <= prev_idx < len(self._filtered_available)
+            else None
+        )
         query = self.filter_ctrl.GetValue().strip().lower()
         self.avail_choice.Clear()
         self._filtered_available = [
@@ -101,18 +111,30 @@ class WxLanguagePackManagerPanel(wx.Panel):
             self.download_btn.Enable(False)
             return
 
-        for pkg in self._filtered_available:
+        selected_idx = 0
+        for idx, pkg in enumerate(self._filtered_available):
             self.avail_choice.Append(f"{pkg.label} (v{pkg.package_version})")
-        self.avail_choice.SetSelection(0)
+            if prev_pair == (pkg.from_code, pkg.to_code):
+                selected_idx = idx
+        self.avail_choice.SetSelection(selected_idx)
         self.download_btn.Enable(not self._busy and is_engine_available())
 
     def _refresh_installed(self) -> None:
+        prev_idx = self.installed_choice.GetSelection()
+        prev_pair = (
+            (self._installed[prev_idx].from_code, self._installed[prev_idx].to_code)
+            if 0 <= prev_idx < len(self._installed)
+            else None
+        )
         self._installed = self.manager.list_installed_packages()
         self.installed_choice.Clear()
         if self._installed:
-            for pkg in self._installed:
+            selected_idx = 0
+            for idx, pkg in enumerate(self._installed):
                 self.installed_choice.Append(f"{pkg.label} (v{pkg.package_version})")
-            self.installed_choice.SetSelection(0)
+                if prev_pair == (pkg.from_code, pkg.to_code):
+                    selected_idx = idx
+            self.installed_choice.SetSelection(selected_idx)
         else:
             self.installed_choice.Append("(No offline language packs downloaded yet)")
             self.installed_choice.SetSelection(0)
@@ -149,6 +171,11 @@ class WxLanguagePackManagerPanel(wx.Panel):
             def _update(m: str = msg) -> None:
                 if self and not self.IsBeingDeleted() and self._busy:
                     self.progress_lbl.SetLabel(m[:80])
+                    match = _PERCENT_RE.search(m)
+                    if match:
+                        self.progress_bar.SetValue(min(100, int(match.group(1))))
+                    else:
+                        self.progress_bar.Pulse()
 
             wx.CallAfter(_update)
 
@@ -206,12 +233,14 @@ class WxLanguagePackManagerPanel(wx.Panel):
             return
         pkg = self._installed[idx]
 
+        sample_in = verification_sample_for_lang(pkg.from_code)
+
         def done(sample, error):
             if error:
                 wx.MessageBox(error, "Offline verification failed", wx.OK | wx.ICON_ERROR, self)
                 return
             wx.MessageBox(
-                f"Offline test ('Hello') → {sample}",
+                f"Offline test ('{sample_in}') → {sample}",
                 f"Verified: {pkg.label}",
                 wx.OK | wx.ICON_INFORMATION,
                 self,
@@ -227,5 +256,15 @@ class WxLanguagePackManagerPanel(wx.Panel):
         idx = self.installed_choice.GetSelection()
         if not (0 <= idx < len(self._installed)):
             return
-        self.manager.uninstall_package(self._installed[idx])
+        pkg = self._installed[idx]
+        confirm = wx.MessageBox(
+            f"Remove installed language pack {pkg.label} (v{pkg.package_version})?\n"
+            "You will need an internet connection to download it again.",
+            "Confirm Language Pack Removal",
+            wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+            self,
+        )
+        if confirm != wx.YES:
+            return
+        self.manager.uninstall_package(pkg)
         self._refresh_installed()

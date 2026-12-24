@@ -6,6 +6,7 @@ import json
 import os
 import shutil
 import threading
+from collections import OrderedDict
 from pathlib import Path
 from typing import Callable
 
@@ -46,13 +47,47 @@ def is_engine_available() -> bool:
         return False
 
 
+DEFAULT_MAX_LOADED_MODELS = 2
+_VERIFY_SAMPLES: dict[str, str] = {
+    "en": "Hello",
+    "hi": "नमस्ते",
+    "es": "Hola",
+    "fr": "Bonjour",
+    "de": "Hallo",
+    "pt": "Olá",
+    "it": "Ciao",
+    "ru": "Привет",
+    "zh": "你好",
+    "ja": "こんにちは",
+    "ko": "안녕하세요",
+    "ar": "مرحبا",
+    "bn": "নমস্কার",
+    "ta": "வணக்கம்",
+    "te": "నమస్కారం",
+    "mr": "नमस्कार",
+    "ur": "سلام",
+}
+
+
+def verification_sample_for_lang(lang_code: str) -> str:
+    """Return a short, source-language-appropriate phrase for offline smoke testing."""
+    base = lang_code.split("-")[0].split("_")[0].lower()
+    return _VERIFY_SAMPLES.get(base, "Hello")
+
+
 class OfflineTranslatorManager:
     """Manages on-demand HTTPS language pack downloads and 100% offline translation."""
 
-    def __init__(self, data_dir: Path | None = None) -> None:
+    def __init__(
+        self,
+        data_dir: Path | None = None,
+        max_loaded_models: int = DEFAULT_MAX_LOADED_MODELS,
+    ) -> None:
         self._explicit_dir = data_dir
+        self._max_loaded_models = max(1, int(max_loaded_models))
         self._lock = threading.Lock()
-        self._loaded_models: dict[Path, tuple[object, object, InstalledPackage]] = {}
+        self._loaded_models: OrderedDict[Path, tuple[object, object, InstalledPackage]] = OrderedDict()
+        self._installed_cache: list[InstalledPackage] | None = None
 
     @property
     def data_dir(self) -> Path:
@@ -76,16 +111,38 @@ class OfflineTranslatorManager:
             return []
 
     def fetch_available_packages(self, url: str = ARGOS_INDEX_URL) -> list[AvailablePackage]:
-        """Download the latest language package index over HTTPS and cache it locally."""
+        """Download the latest language package index over HTTPS and cache it atomically."""
         raw_json = fetch_https_text(url, timeout=20)
         packages = parse_package_index(raw_json)
         self.data_dir.mkdir(parents=True, exist_ok=True)
-        self.index_cache_path.write_text(raw_json, encoding="utf-8")
+        tmp_path = self.index_cache_path.with_name(f".{self.index_cache_path.name}.part")
+        try:
+            tmp_path.write_text(raw_json, encoding="utf-8")
+            tmp_path.replace(self.index_cache_path)
+        except Exception:
+            tmp_path.unlink(missing_ok=True)
+            raise
         return packages
 
-    def list_installed_packages(self) -> list[InstalledPackage]:
+    def invalidate_cache(self) -> None:
+        """Clear the cached list of installed packages so the next query rescans disk."""
+        with self._lock:
+            self._installed_cache = None
+
+    def unload_models(self) -> None:
+        """Release all cached CTranslate2 / SentencePiece model instances from memory."""
+        with self._lock:
+            self._loaded_models.clear()
+
+    def list_installed_packages(self, *, use_cache: bool = True) -> list[InstalledPackage]:
         """List all valid locally installed offline language packs."""
+        with self._lock:
+            if use_cache and self._installed_cache is not None:
+                return list(self._installed_cache)
+
         if not self.packages_dir.is_dir():
+            with self._lock:
+                self._installed_cache = []
             return []
 
         installed: list[InstalledPackage] = []
@@ -101,7 +158,10 @@ class OfflineTranslatorManager:
             except (OSError, json.JSONDecodeError, KeyError, ValueError):
                 continue
 
-        return sorted(installed, key=lambda p: (p.from_name.lower(), p.to_name.lower()))
+        sorted_installed = sorted(installed, key=lambda p: (p.from_name.lower(), p.to_name.lower()))
+        with self._lock:
+            self._installed_cache = sorted_installed
+        return list(sorted_installed)
 
     def download_and_install(
         self,
@@ -120,14 +180,17 @@ class OfflineTranslatorManager:
 
         self.packages_dir.mkdir(parents=True, exist_ok=True)
         staging_dir = self.packages_dir / f".staging_{from_code}_{to_code}"
+        backup_dir = self.packages_dir / f".backup_{from_code}_{to_code}"
         archive_path = self.packages_dir / f".download_{from_code}_{to_code}.argosmodel"
         target_dir = (self.packages_dir / f"{from_code}_{to_code}").resolve()
         if target_dir.parent != self.packages_dir.resolve():
             raise ValueError("Invalid target directory for language pack.")
 
-        if staging_dir.exists():
-            shutil.rmtree(staging_dir, ignore_errors=True)
+        for temp_dir in (staging_dir, backup_dir):
+            if temp_dir.exists():
+                shutil.rmtree(temp_dir, ignore_errors=True)
         staging_dir.mkdir(parents=True, exist_ok=True)
+        swapped_in = False
 
         try:
             if progress_cb:
@@ -159,19 +222,30 @@ class OfflineTranslatorManager:
 
             with self._lock:
                 self._loaded_models.pop(target_dir, None)
+                self._installed_cache = None
                 if target_dir.exists():
-                    shutil.rmtree(target_dir)
+                    shutil.move(str(target_dir), str(backup_dir))
                 shutil.move(str(extracted_root), str(target_dir))
+                swapped_in = True
 
             if progress_cb:
                 progress_cb(f"Verifying offline translation for {package.label}...")
 
             installed_pkg = self._load_package_metadata(target_dir)
             self.verify_package(installed_pkg)
+            if backup_dir.exists():
+                shutil.rmtree(backup_dir, ignore_errors=True)
+            self.invalidate_cache()
             return installed_pkg
         except Exception:
-            if target_dir.exists() and not (target_dir / "metadata.json").is_file():
-                shutil.rmtree(target_dir, ignore_errors=True)
+            if swapped_in:
+                with self._lock:
+                    self._loaded_models.pop(target_dir, None)
+                    self._installed_cache = None
+                    if target_dir.exists():
+                        shutil.rmtree(target_dir, ignore_errors=True)
+                    if backup_dir.exists():
+                        shutil.move(str(backup_dir), str(target_dir))
             raise
         finally:
             if archive_path.exists():
@@ -180,11 +254,17 @@ class OfflineTranslatorManager:
                 shutil.rmtree(staging_dir, ignore_errors=True)
 
     def uninstall_package(self, package: InstalledPackage) -> None:
-        """Delete a downloaded language pack from disk."""
+        """Delete a downloaded language pack from disk after containment validation."""
+        packages_root = self.packages_dir.resolve()
+        target_dir = package.package_dir.resolve()
+        if target_dir.parent != packages_root or target_dir == packages_root:
+            raise ValueError(f"Refusing to remove directory outside packages root: {package.package_dir}")
         with self._lock:
+            self._loaded_models.pop(target_dir, None)
             self._loaded_models.pop(package.package_dir, None)
-        if package.package_dir.exists():
-            shutil.rmtree(package.package_dir)
+            self._installed_cache = None
+        if target_dir.exists():
+            shutil.rmtree(target_dir)
 
     def _load_package_metadata(self, package_dir: Path) -> InstalledPackage:
         meta = json.loads((package_dir / "metadata.json").read_text(encoding="utf-8"))
@@ -205,6 +285,7 @@ class OfflineTranslatorManager:
         with self._lock:
             cached = self._loaded_models.get(pkg.package_dir)
             if cached is not None:
+                self._loaded_models.move_to_end(pkg.package_dir)
                 return cached
 
             import ctranslate2
@@ -219,11 +300,14 @@ class OfflineTranslatorManager:
             )
             entry = (translator, sp, pkg)
             self._loaded_models[pkg.package_dir] = entry
+            while len(self._loaded_models) > self._max_loaded_models:
+                self._loaded_models.popitem(last=False)
             return entry
 
     def verify_package(self, pkg: InstalledPackage) -> str:
         """Run an offline smoke translation on a downloaded package to verify integrity."""
-        sample_out = self._translate_with_package(pkg, "Hello")
+        sample_in = verification_sample_for_lang(pkg.from_code)
+        sample_out = self._translate_with_package(pkg, sample_in)
         if not isinstance(sample_out, str) or not sample_out.strip():
             raise RuntimeError(
                 f"Verification failed: {pkg.label} produced empty output for sample input."

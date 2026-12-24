@@ -16,9 +16,6 @@ else:
 
 from eg_lipi.paths import APP_ICON_ICO, APP_ICON_PNG
 
-_ID_TOGGLE = wx.NewIdRef()
-_ID_EXIT = wx.NewIdRef()
-
 
 def _scaled_png_icon(size: int) -> wx.Icon | None:
     if not APP_ICON_PNG.is_file():
@@ -66,19 +63,30 @@ if wx_adv is not None:
             super().__init__()
             self._on_toggle_window = on_toggle_window
             self._on_exit = on_exit
+            self._id_toggle = wx.NewIdRef()
+            self._id_exit = wx.NewIdRef()
             icon = load_wx_app_icon(32)
             if icon is not None:
                 self.SetIcon(icon, "eg-lipi — Click to Show/Hide, Right-click to Exit")
-            self.Bind(wx_adv.EVT_TASKBAR_LEFT_DCLICK, lambda _e: self._on_toggle_window())
             self.Bind(wx_adv.EVT_TASKBAR_LEFT_DOWN, lambda _e: self._on_toggle_window())
-            self.Bind(wx.EVT_MENU, lambda _e: self._on_toggle_window(), id=_ID_TOGGLE)
-            self.Bind(wx.EVT_MENU, lambda _e: self._on_exit(), id=_ID_EXIT)
+            self.Bind(wx.EVT_MENU, lambda _e: self._on_toggle_window(), id=self._id_toggle)
+            self.Bind(wx.EVT_MENU, lambda _e: self._on_exit(), id=self._id_exit)
+
+        def is_available(self) -> bool:
+            """Return True when the OS environment provides a usable system tray."""
+            checker = getattr(self, "IsAvailable", None)
+            if callable(checker):
+                try:
+                    return bool(checker())
+                except Exception:  # noqa: BLE001
+                    return False
+            return True
 
         def CreatePopupMenu(self) -> wx.Menu:  # noqa: N802
             menu = wx.Menu()
-            menu.Append(_ID_TOGGLE, "Show / Hide eg-lipi")
+            menu.Append(self._id_toggle, "Show / Hide eg-lipi")
             menu.AppendSeparator()
-            menu.Append(_ID_EXIT, "Exit eg-lipi")
+            menu.Append(self._id_exit, "Exit eg-lipi")
             return menu
 else:
 
@@ -87,6 +95,9 @@ else:
 
         def __init__(self, *_args, **_kwargs) -> None:
             pass
+
+        def is_available(self) -> bool:
+            return False
 
         def RemoveIcon(self) -> None:  # noqa: N802
             pass

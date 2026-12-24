@@ -45,7 +45,7 @@ jobs:
 
       - name: Verify single-source version and pyproject alignment
         run: |
-          python -c "import re, sys, tomllib; from pathlib import Path; sys.path.insert(0, 'src'); import eg_lipi; v = Path('VERSION').read_text(encoding='utf-8').strip(); assert re.match(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$', v), v; assert eg_lipi.__version__ == v, (eg_lipi.__version__, v); meta = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8')); assert meta['project']['dynamic'] == ['version']; print('Verified version:', v)"
+          python -c "import re, sys, tomllib; from pathlib import Path; sys.path.insert(0, 'src'); import eg_lipi; v = Path('VERSION').read_text(encoding='utf-8').strip(); assert re.match(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$', v), v; assert eg_lipi.__version__ == v, (eg_lipi.__version__, v); meta = tomllib.loads(Path('pyproject.toml').read_text(encoding='utf-8')); assert meta['project']['dynamic'] == ['version']; readme = Path('README.md').read_text(encoding='utf-8'); assert f'version-{v}-' in readme, f'README badge out of sync with {v}'; print('Verified version:', v)"
 
       - name: Compile check all Python modules and scripts
         run: |

@@ -101,6 +101,11 @@ class TestRotatingHistoryStore(unittest.TestCase):
             self.assertLessEqual(store.current_bytes(), 260)
             self.assertLessEqual(hist_path.stat().st_size, 260)
 
+            # JSON-escaped payloads (quotes/newlines) also stay strictly within max_bytes.
+            store.record('"\n\\' * 200, kind="translator")
+            self.assertLessEqual(store.current_bytes(), 260)
+            self.assertLessEqual(hist_path.stat().st_size, 260)
+
 
 class TestSettingsAndAppIcons(unittest.TestCase):
     def test_font_size_clamping_dark_theme_and_persistence(self) -> None:
