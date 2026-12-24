@@ -31,6 +31,7 @@ _COMPOUND_SUFFIXES: tuple[tuple[str, str], ...] = (
     ("garh", "गढ़"),
     ("ganj", "गंज"),
     ("dham", "धाम"),
+    ("nath", "नाथ"),
     ("wada", "वाड़ा"),
     ("wadi", "वाड़ी"),
     ("wala", "वाला"),
@@ -85,6 +86,8 @@ def _phonetic_word(word: str) -> str:
     # Preserve inherent schwa and avoid anusvara fusion before common Hindi compound suffixes
     # (e.g. `dungarpur` -> `दुंगर` + `पुर`, `rampur` -> `राम` + `पुर`, `ramgarh` -> `राम` + `गढ़`).
     lower = word.lower()
+    if lower == "garh":
+        return "गढ़"
     for suffix, dev_suffix in _COMPOUND_SUFFIXES:
         if len(lower) >= len(suffix) + 2 and lower.endswith(suffix):
             prefix = word[: -len(suffix)]
@@ -268,7 +271,9 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
                 valid_positions = [
                     p
                     for p in positions
-                    if p > 0 and (p + 1 == len(lower) or lower[p + 1] in "aeiou")
+                    if p > 0
+                    and lower[p - 1] != "."
+                    and (p + 1 == len(lower) or lower[p + 1] in "aeiou")
                 ]
             else:
                 valid_positions = positions
