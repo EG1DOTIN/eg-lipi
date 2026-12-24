@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 
 from eg_lipi.hindi_lexicon import COMMON_WORDS, CONSONANTS, HINDI_AKSHAR_BOARD, VOWELS
+from eg_lipi.hindi_loanwords import LOAN_WORDS
 
 HALANT = "्"
 ANUSVARA = "ं"
@@ -12,19 +13,25 @@ CHANDRABINDU = "ँ"
 VISARGA = "ः"
 DEVANAGARI_DIGITS = str.maketrans("0123456789", "०१२३४५६७८९")
 
+_COMBINED_LEXICON: dict[str, str] = {**LOAN_WORDS, **COMMON_WORDS}
 _CONSONANT_KEYS = sorted(CONSONANTS.keys(), key=len, reverse=True)
 _VOWEL_KEYS = sorted(VOWELS.keys(), key=len, reverse=True)
-_LEXICON_ITEMS: tuple[tuple[str, str], ...] = tuple(COMMON_WORDS.items())
+_LEXICON_ITEMS: tuple[tuple[str, str], ...] = tuple(_COMBINED_LEXICON.items())
 
 _VARIANT_RULES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("d", ("R", "D", "d")),
-    ("dh", ("Rh", "Dh", "dh")),
+    ("d", ("D", "R", "d")),
+    ("dh", ("Dh", "Rh", "dh")),
     ("t", ("T", "t")),
     ("th", ("Th", "th")),
-    ("s", ("sh", "s")),
+    ("c", ("k", "s", "ch")),
+    ("s", ("sh", "S", "s")),
     ("n", ("N", "n")),
     ("i", ("ee", "i")),
     ("u", ("oo", "u")),
+    ("o", ("au", "o")),
+    ("a", ("aa", "a")),
+    ("f", ("ph", "f")),
+    ("w", ("v", "w")),
 )
 
 
@@ -49,7 +56,6 @@ def _phonetic_word(word: str) -> str:
     if not word:
         return ""
 
-    word = _normalize_word_case(word)
     out: list[str] = []
     i = 0
     n = len(word)
@@ -81,8 +87,21 @@ def _phonetic_word(word: str) -> str:
                     i += 1
                     continue
 
-            out.append(CONSONANTS[c_key])
-            i += len(c_key)
+            # Context-aware `c`: `ck` -> क, `ce`/`ci`/`cy` -> स (soft c), else क (hard c).
+            if c_key == "c":
+                next_ch = word[i + 1].lower() if i + 1 < n else ""
+                if next_ch == "k":
+                    out.append("क")
+                    i += 2
+                elif next_ch in ("e", "i", "y"):
+                    out.append("स")
+                    i += 1
+                else:
+                    out.append("क")
+                    i += 1
+            else:
+                out.append(CONSONANTS[c_key])
+                i += len(c_key)
 
             v_key = _match_prefix(word, i, _VOWEL_KEYS)
             if v_key is not None:
@@ -115,7 +134,35 @@ def transliterate_word_to_hindi(word: str) -> str:
     if not word:
         return ""
     lower = word.lower()
-    return COMMON_WORDS[lower] if lower in COMMON_WORDS else _phonetic_word(word)
+    if lower in _COMBINED_LEXICON:
+        return _COMBINED_LEXICON[lower]
+    return _phonetic_word(_normalize_word_case(word))
+
+
+def _iter_positions(text: str, sub: str) -> list[int]:
+    positions: list[int] = []
+    start = 0
+    while True:
+        idx = text.find(sub, start)
+        if idx < 0:
+            break
+        positions.append(idx)
+        start = idx + len(sub)
+    return positions
+
+
+def _retroflex_form(word: str) -> str:
+    """Produce a combined retroflex spelling (initial d->D, t->T, internal d->R/D)."""
+    out = word
+    if out.startswith("dh"):
+        out = "Dh" + out[2:]
+    elif out.startswith("d"):
+        out = "D" + out[1:]
+    if "th" in out:
+        out = out.replace("th", "Th")
+    elif "t" in out:
+        out = out.replace("t", "T")
+    return out
 
 
 def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
@@ -131,28 +178,57 @@ def suggest_hindi_words(word: str, limit: int = 6) -> list[str]:
         if item and item not in suggestions:
             suggestions.append(item)
 
-    if lower in COMMON_WORDS:
-        push(COMMON_WORDS[lower])
-    push(_phonetic_word(cleaned))
+    if lower in _COMBINED_LEXICON:
+        push(_COMBINED_LEXICON[lower])
+    base = _phonetic_word(cleaned)
+    push(base)
 
-    max_pool = limit + 4
+    max_pool = max(limit + 8, 14)
+
+    # Prefix dictionary matches are often more helpful than noisy synthetic variants
+    # when the user is still mid-word (e.g. "doc" -> "डॉक्टर", "pah" -> "पहाड़").
+    if len(lower) >= 3:
+        for rom, dev in _LEXICON_ITEMS:
+            if rom.startswith(lower):
+                push(dev)
+                if len(suggestions) >= max_pool:
+                    break
+
+    # Combined retroflex form (helps unseen loanwords like "daktor"/"proctor" -> "डक्टर"/"प्रोक्टर").
+    retro = _retroflex_form(lower)
+    if retro != lower:
+        retro_dev = _phonetic_word(retro)
+        push(retro_dev)
+        if "ो" in retro_dev:
+            push(retro_dev.replace("ो", "ॉ", 1))
+
+    # Chandra-o loanword variant for the raw phonetic form (e.g. "ो" -> "ॉ").
+    if "ो" in base:
+        push(base.replace("ो", "ॉ", 1))
+
     for src, replacements in _VARIANT_RULES:
         if len(suggestions) >= max_pool:
             break
-        if src not in lower:
+        positions = _iter_positions(lower, src)
+        if not positions:
             continue
         for rep in replacements:
-            idx = lower.rfind(src)
-            if idx >= 0:
-                push(_phonetic_word(lower[:idx] + rep + lower[idx + len(src) :]))
-            alt2 = lower.replace(src, rep)
-            if alt2 in COMMON_WORDS:
-                push(COMMON_WORDS[alt2])
-            push(_phonetic_word(alt2))
+            # Never offer ड़, ढ़, or ण at the very start of a word.
+            if rep in ("R", "Rh", "N"):
+                valid_positions = [p for p in positions if p > 0]
+            else:
+                valid_positions = positions
+            for idx in reversed(valid_positions):
+                candidate = lower[:idx] + rep + lower[idx + len(src) :]
+                if candidate in _COMBINED_LEXICON:
+                    push(_COMBINED_LEXICON[candidate])
+                push(_phonetic_word(candidate))
+                if len(suggestions) >= max_pool:
+                    break
             if len(suggestions) >= max_pool:
                 break
 
-    if len(lower) >= 2 and len(suggestions) < limit:
+    if len(lower) == 2 and len(suggestions) < limit:
         for rom, dev in _LEXICON_ITEMS:
             if rom.startswith(lower):
                 push(dev)

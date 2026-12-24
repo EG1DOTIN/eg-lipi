@@ -161,6 +161,7 @@ class WxHindiTypingPanel(wx.Panel):
     def _on_suggestion_clicked(self, idx: int) -> None:
         if 0 <= idx < len(self._current_candidates) and self._current_token:
             self._apply_suggestion(self._current_token, self._current_candidates[idx])
+            self.input_ctrl.SetFocus()
 
     def _refresh_suggestions(self, token: str) -> None:
         self._current_token = token

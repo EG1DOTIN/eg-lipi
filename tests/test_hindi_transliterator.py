@@ -79,3 +79,22 @@ class TestHindiTransliteratorAndSuggestions(unittest.TestCase):
 
         # Mixed Devanagari and English leaves existing Devanagari untouched.
         self.assertEqual(transliterate_to_hindi("नमस्ते hello"), "नमस्ते हेल्लो")
+
+    def test_loanwords_hard_soft_c_and_initial_retroflex_suggestions(self) -> None:
+        self.assertEqual(transliterate_to_hindi("doctor"), "डॉक्टर")
+        self.assertEqual(suggest_hindi_words("doctor", limit=6)[0], "डॉक्टर")
+        self.assertFalse(any(s.startswith("ड़") for s in suggest_hindi_words("doctor", limit=6)))
+        self.assertEqual(transliterate_to_hindi("computer"), "कंप्यूटर")
+        self.assertEqual(transliterate_to_hindi("college"), "कॉलेज")
+        self.assertEqual(transliterate_to_hindi("office"), "ऑफिस")
+        self.assertEqual(transliterate_to_hindi("hospital"), "हॉस्पिटल")
+        self.assertEqual(transliterate_to_hindi("ticket"), "टिकट")
+
+        # Mid-word prefix suggests known loanword.
+        self.assertIn("डॉक्टर", suggest_hindi_words("doc", limit=6))
+
+        # Unseen words get hard-c, retroflex (including index 0), and chandra-o variants.
+        self.assertIn("प्रॉक्टोर", suggest_hindi_words("proctor", limit=6))
+        self.assertIn("डॉग", suggest_hindi_words("dog", limit=6))
+        self.assertIn("टॉप", suggest_hindi_words("top", limit=6))
+        self.assertIn("ठकुर", suggest_hindi_words("thakur", limit=6))
